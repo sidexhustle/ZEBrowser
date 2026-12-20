@@ -1,6 +1,7 @@
 name: Feature request
 description: A new capability.
 labels: ['type:feature']
+projects: ['sidexhustle/3']
 body:
   - type: textarea
     id: need

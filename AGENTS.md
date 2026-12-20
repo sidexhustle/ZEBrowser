@@ -32,7 +32,7 @@ memory of previous conversations — everything needed is in the repository and 
 | What | Where |
 |---|---|
 | Backlog items, bugs, ideas, decisions | GitHub Issues in `sidexhustle/ZEBrowser` (issue number = permanent ID) |
-| Status, priority, module, versions | GitHub Project **ZE Browser** of `sidexhustle` — https://github.com/sidexhustle?tab=projects (`gh project list --owner sidexhustle` shows its number) |
+| Status, priority, module, versions | GitHub Project **ZE Browser** — https://github.com/users/sidexhustle/projects/3 |
 | Category | Labels `type:*` (feature, bug, improvement, maintenance, research, docs, security, tech-debt, idea); `decision`, `regression` |
 | Target version | Issue **milestone** (v0.1 … v1.4.1) |
 | Dependencies | Native issue relationships: **blocked by** / **blocking**, sub-issues |
@@ -89,11 +89,14 @@ Project views (all tables except the Engineering Board):
 | Released Features | `status:Released -audience:Engineering` |
 | All Items | — |
 
-**If the project does not exist** (see docs/development/HANDOFF.md), create it once: a **private**
-user project `ZE Browser` of `sidexhustle`, linked to the repository, with the fields above
+**Recreating the project** (for example after a move of the repository): a **private** user
+project `ZE Browser` of `sidexhustle`, linked to the repository, with the fields above
 (single-select fields with exactly the listed options; Released Version: v0.1–v0.5, v1.0–v1.4,
 v1.4.1; OpenSpec Reference is a text field), the views above, and only the workflow "Auto-add
-sub-issues to project" enabled. Add the issues: closed records get Status Released (closed as
+sub-issues to project" enabled. A new project starts with "Item closed", "Pull request merged",
+"Pull request linked to issue" and "Auto-close issue" enabled: delete them (`deleteProjectV2Workflow`;
+the API cannot switch workflows off) **before** adding items — otherwise "Item closed" overwrites
+the Status of closed issues with Done. Add the issues: closed records get Status Released (closed as
 completed) or Cancelled (closed as not planned) and Released Version from their milestone. Then add
 `projects: ['sidexhustle/<number>']` to the issue forms in `.github/ISSUE_TEMPLATE/` so new issues
 are added automatically.
@@ -142,14 +145,14 @@ Requires `gh` authenticated with scopes `repo` and `project`.
 ```bash
 gh issue view 12 -R sidexhustle/ZEBrowser --comments              # issue + discussion
 gh issue list -R sidexhustle/ZEBrowser --milestone "v0.2 — Core Multi-Account Browser"
-gh project item-list <number> --owner sidexhustle --format json --limit 500  # items with field values
-gh project field-list <number> --owner sidexhustle --format json             # field and option IDs
+gh project item-list 3 --owner sidexhustle --format json --limit 500  # items with field values
+gh project field-list 3 --owner sidexhustle --format json             # field and option IDs
 gh project item-edit --project-id <PROJECT_ID> --id <ITEM_ID> --field-id <FIELD_ID> --single-select-option-id <OPTION_ID>
 gh api graphql -f query='query{repository(owner:"sidexhustle",name:"ZEBrowser"){issue(number:12){blockedBy(first:20){nodes{number title state}} blocking(first:20){nodes{number}}}}}'
 ```
 
-Add every new issue to the project: `gh project item-add <number> --owner sidexhustle --url <issue-url>`
-(the issue forms do not add it by themselves).
+New issues created through the issue forms are added to the project automatically; issues
+created otherwise must be added with `gh project item-add 3 --owner sidexhustle --url <issue-url>`.
 
 ## 7. Issue structure
 

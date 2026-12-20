@@ -98,5 +98,5 @@ branding are copied, and the project does not depend on them.
   from [GitHub Releases](https://github.com/sidexhustle/ZEBrowser/releases). 1.0.1 fixes the in-app
   update download of 1.0.0 (update 1.0.0 once with `Update.bat`). The owner's overview and
   user guide: the wiki page [ZE Browser](https://github.com/sidexhustle/ZEBrowser/wiki/ZE-Browser).
-- New ideas and bugs: GitHub Issues → [GitHub Project](https://github.com/sidexhustle?tab=projects);
+- New ideas and bugs: GitHub Issues → [GitHub Project](https://github.com/users/sidexhustle/projects/3);
   engineering state: [docs/development/HANDOFF.md](docs/development/HANDOFF.md).

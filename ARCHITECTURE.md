@@ -384,7 +384,7 @@ new issue and a demonstrated need:
 | Continuous integration | `.github/workflows/ci.yml` |
 | Specifications of current behaviour | `openspec/specs/` |
 | Edge cases and reference behaviours | `docs/product/` |
-| Current state of the work | [docs/development/HANDOFF.md](docs/development/HANDOFF.md), [GitHub Project](https://github.com/sidexhustle?tab=projects) |
+| Current state of the work | [docs/development/HANDOFF.md](docs/development/HANDOFF.md), [GitHub Project](https://github.com/users/sidexhustle/projects/3) |
 
 Project modules (field in the GitHub Project) and where their code lives:
 
