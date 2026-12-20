@@ -7,6 +7,8 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-20
+
 ### Added
 - **Duplicate account** (#96): right-click an account in the sidebar → *Duplicate account*. The copy
   has the same website, group, picture, website icon, *Never sleep*, notification setting and
