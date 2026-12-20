@@ -1,7 +1,7 @@
 # Development handoff
 
 Concise state for the next agent or developer. Update at every meaningful checkpoint.
-Last update: 2026-12-20, v1.6.0 (bookmarks).
+Last update: 2026-12-20, v1.7.0 (images from links, fuller backups).
 
 ## Where things are
 
@@ -18,7 +18,19 @@ Last update: 2026-12-20, v1.6.0 (bookmarks).
 
 ## Current phase
 
-**v1.6.0 (current)** — *Bookmarks* shared by all accounts (#99 → #100 bar, #101 Chrome/Edge files;
+**v1.7.0 (current)** — *Images from links and fuller backups* (#107, #102, #105; OpenSpec
+`add-icon-links-and-fuller-backups`). `image:download` → `ImageDownloader` (own cookieless session,
+every request/redirect checked in `onBeforeRequest` incl. DNS, 5 MB / 15 s / 5 redirects, content
+recognised by signature, ≤ 4096 px — `src/core/domain/images.ts`); the UI fits images with a canvas
+and keeps nothing until Save. Backups (format still 2) add `bookmarks`, `tabs`, `permissions`;
+import checks the placed bookmarks first, makes a database copy (`AutomaticCopies.copyNow`), restores
+tabs only for accounts new here, adds missing permission answers (option in the preview) and adds
+bookmarks like Chrome. Bookmarks without icon get the page's favicon (`useBookmarkPageIcons`,
+`bookmarks:pageIcon`); `ViewEngine` clears favicons on cross-origin navigation. Test pitfall: calling
+`state:get` from a test marks the state as delivered to the UI — assert on the UI instead. Remaining
+risk: DNS rebinding between the address check and the download (documented in SECURITY).
+
+**v1.6.0** — *Bookmarks* shared by all accounts (#99 → #100 bar, #101 Chrome/Edge files;
 OpenSpec `add-bookmarks`). Data: table `bookmarks` (schema 3, fixture `schema-v3.sql`),
 `BookmarkStore` (write-through, one transaction per change, memory after commit, triggers automatic
 copies). Rules: `src/core/domain/bookmarks.ts` (limits: 10,000 nodes, 32 levels, PNG icons ≤ 4 KB /
@@ -98,7 +110,7 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 ## How to continue
 
 - New owner requests arrive as GitHub Issues (often only a title): triage them (AGENTS.md § 5).
-- Next version: set `package.json` to `1.7.0-dev` on `develop` when the first change lands, add
+- Next version: set `package.json` to `1.8.0-dev` on `develop` when the first change lands, add
   entries under `[Unreleased]` in CHANGELOG, and release it with the **Release checklist** in
   docs/releases/README.md (every change the owner notices is released once merged).
 - Keep `docs/security/dependencies.md` current when dependencies change; repeat a security review

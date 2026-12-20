@@ -92,6 +92,40 @@ describe('bookmark store', () => {
     expect(store.list()).toHaveLength(2)
   })
 
+  it('changes, removes and fills in icons; a page icon goes only to bookmarks of that address without one', async () => {
+    const db = await open()
+    const store = await BookmarkStore.load(db, newId)
+    const plain = store.add({ parentId: null, title: 'Plain', url: 'https://example.com/page' })
+    const twin = store.add({ parentId: null, title: 'Twin', url: 'https://example.com/page' })
+    const chosen = store.add({ parentId: null, title: 'Chosen', url: 'https://example.com/page', icon: ICON })
+    const other = store.add({ parentId: null, title: 'Other', url: 'https://example.com/other' })
+    const folder = store.addFolder({ parentId: null, title: 'Folder' })
+    // The website icon of the page (another 16×16 PNG).
+    const other16 =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQn+dCEmIY1TCqYfhqAAAOjhEQZMSaiQAAAABJRU5ErkJggg=='
+    expect(store.setPageIcon('https://example.com/page', other16)).toBe(2)
+    expect([store.get(plain.id)?.icon, store.get(twin.id)?.icon, store.get(chosen.id)?.icon, store.get(other.id)?.icon]).toEqual([
+      other16,
+      other16,
+      ICON,
+      undefined,
+    ])
+    expect(store.setPageIcon('https://example.com/page', ICON)).toBe(0)
+    expect(store.setPageIcon('https://example.com/other', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=')).toBe(0)
+    store.update(chosen.id, { icon: null })
+    expect(store.get(chosen.id)?.icon).toBeUndefined()
+    store.update(other.id, { icon: ICON })
+    expect(() => store.update(other.id, { icon: 'data:image/png;base64,AAAA' })).toThrow('This image cannot be used as a bookmark icon.')
+    expect(() => store.update(folder.id, { icon: ICON })).toThrow('A folder has no icon.')
+    const restarted = await reopen(db)
+    expect(restarted.get(other.id)?.icon).toBe(ICON)
+    expect(restarted.get(chosen.id)?.icon).toBeUndefined()
+    // Checking a large insert changes nothing.
+    const imported: BookmarkNode[] = [{ id: 'x1', parentId: 'nowhere', kind: 'folder', title: 'x', addedAt: 1 }]
+    expect(() => restarted.checkInsert(imported)).toThrow(BookmarkError)
+    expect(restarted.list()).toHaveLength(5)
+  })
+
   it('changes nothing in memory when the database cannot be written', async () => {
     const db = await open()
     const store = await BookmarkStore.load(db, newId)

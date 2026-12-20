@@ -145,6 +145,7 @@ export function DesktopBackupSection() {
   const [busy, setBusy] = useState(false)
   const [filePassword, setFilePassword] = useState('')
   const [skipPasswords, setSkipPasswords] = useState(false)
+  const [restorePermissions, setRestorePermissions] = useState(true)
   const [importError, setImportError] = useState<string | null>(null)
 
   const run = async (action: () => Promise<void>) => {
@@ -176,6 +177,7 @@ export function DesktopBackupSection() {
       setChoice(result)
       setFilePassword('')
       setSkipPasswords(false)
+      setRestorePermissions(true)
       setImportError(null)
     })
 
@@ -184,15 +186,24 @@ export function DesktopBackupSection() {
     setImportError(null)
     try {
       const withPasswords = ready.passwords !== null && !skipPasswords
-      const result = await bridge!.invoke(
-        'backup:applyImport',
-        withPasswords ? { token: ready.token, password: filePassword } : { token: ready.token, skipPasswords: true },
-      )
+      const result = await bridge!.invoke('backup:applyImport', {
+        token: ready.token,
+        ...(withPasswords ? { password: filePassword } : { skipPasswords: true }),
+        restorePermissions,
+      })
       setChoice(null)
       setFilePassword('')
       closeSettings()
-      const added = result.passwordsAdded ? ` and ${pluralize(result.passwordsAdded, 'saved password')}` : ''
-      toast(`Imported ${pluralize(ready.accounts, 'account')}${added}`, 'success')
+      const parts = [
+        result.passwordsAdded ? pluralize(result.passwordsAdded, 'saved password') : '',
+        result.bookmarks
+          ? `${pluralize(result.bookmarks, 'bookmark or folder', 'bookmarks and folders')}${result.bookmarkFolder ? ` (in the folder “${result.bookmarkFolder}”)` : ''}`
+          : '',
+        result.permissionsAdded ? pluralize(result.permissionsAdded, 'website permission') : '',
+      ].filter(Boolean)
+      const added = parts.length > 0 ? ` with ${parts.join(', ')}` : ''
+      toast(`Imported ${pluralize(ready.accounts, 'account')}${added}.`, 'success')
+      if (result.problems.length > 0) toast(result.problems.join(' '), 'error')
     } catch (error) {
       // The preview stays: a wrong file password can be corrected (nothing was changed).
       setImportError(message(error))
@@ -207,14 +218,25 @@ export function DesktopBackupSection() {
     <>
       <SectionTitle
         title="Backup and restore"
-        description="A backup contains your groups, accounts (names, home pages, colours, pictures) and settings, and — only if you include them — your saved passwords, protected by a file password. Cookies and website data are never exported: after importing on another computer, sign in to each account again (saved passwords are filled with the key in the toolbar)."
+        description="A backup contains your groups, accounts (names, home pages, colours, pictures), settings, bookmarks, the open tabs of each account and the website permissions you allowed or blocked — and, only if you include them, your saved passwords, protected by a file password."
       />
+      <div className="rounded-lg border border-line px-4 py-3 text-label text-fg-muted" data-testid="not-exported">
+        <p className="font-semibold text-fg">Never in a backup</p>
+        <ul className="list-disc pl-4">
+          <li>
+            Cookies and website storage — the logins: after importing on another computer, sign in to each account once (saved passwords are
+            filled with the key in the toolbar).
+          </li>
+          <li>Browsing history, zoom levels, the window size and position, and the download list.</li>
+        </ul>
+        <p className="pt-1">The file contains the addresses of your open tabs and bookmarks as readable text: keep it private.</p>
+      </div>
       <SettingGroup>
         <SettingRow
           label="Export configuration"
           description={`${pluralize(groups.length, 'group')}, ${pluralize(accounts.length, 'account')}${
             logins.length ? `, ${pluralize(logins.length, 'saved password')}` : ''
-          } and your settings as a .json file.`}
+          }, bookmarks, open tabs, website permissions and your settings as a .json file.`}
         >
           <Button variant="outline" size="sm" onClick={exportConfig} disabled={busy || accounts.length === 0} data-testid="export-config">
             <Download /> Export…
@@ -250,8 +272,29 @@ export function DesktopBackupSection() {
                 <dd>{choice.exportedAt ? new Date(choice.exportedAt).toLocaleString() : 'unknown'}</dd>
                 <dt className="text-fg-muted">Stay signed in</dt>
                 <dd>{pluralize(choice.keptSignedIn, 'account')} already on this computer</dd>
+                <dt className="text-fg-muted">Bookmarks</dt>
+                <dd>
+                  {choice.bookmarks === 0
+                    ? 'none'
+                    : `${pluralize(choice.bookmarks, 'bookmark or folder', 'bookmarks and folders')}, added ${
+                        choice.bookmarksTo === 'bar' ? 'to the bookmarks bar' : 'in a new folder “Imported”'
+                      }`}
+                </dd>
+                <dt className="text-fg-muted">Open tabs</dt>
+                <dd>
+                  {pluralize(choice.tabs, 'tab')} for accounts new on this computer
+                  {choice.tabsKept > 0 ? `; tabs of ${pluralize(choice.tabsKept, 'account')} already here stay as they are` : ''}
+                </dd>
+                <dt className="text-fg-muted">Website permissions</dt>
+                <dd>{choice.permissions === 0 ? 'none' : pluralize(choice.permissions, 'answer')}</dd>
               </dl>
               {choice.warnings.length > 0 && <Messages tone="warning" items={choice.warnings} />}
+              {choice.permissions > 0 && (
+                <label className="flex items-center gap-2 pt-2 text-label text-fg-muted">
+                  <input type="checkbox" checked={restorePermissions} onChange={(event) => setRestorePermissions(event.target.checked)} />
+                  Restore website permissions (camera, microphone, location, notifications… as allowed or blocked in the file)
+                </label>
+              )}
               {choice.passwords !== null && (
                 <div className="grid max-w-sm gap-2 pt-2">
                   {!skipPasswords && (
@@ -322,7 +365,16 @@ export function DesktopBackupSection() {
                 {choice?.status === 'ready' && choice.passwords !== null && !skipPasswords && (
                   <li>Saved passwords from the file are added; passwords already saved on this computer are kept.</li>
                 )}
-                <li>A copy of your current configuration is saved in the backups folder first.</li>
+                {choice?.status === 'ready' && choice.bookmarks > 0 && (
+                  <li>
+                    The file's bookmarks are added {choice.bookmarksTo === 'bar' ? 'to the bookmarks bar' : 'in a new folder “Imported”'};
+                    your bookmarks are kept.
+                  </li>
+                )}
+                {choice?.status === 'ready' && choice.permissions > 0 && restorePermissions && (
+                  <li>Website permissions from the file are added; answers given on this computer are kept.</li>
+                )}
+                <li>A copy of your current data is saved in the backups folder first.</li>
               </ul>
             </AlertDialogDescription>
           </AlertDialogHeader>

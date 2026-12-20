@@ -135,9 +135,15 @@ export class BookmarkStore {
     return node
   }
 
-  update(id: string, patch: { title?: string; url?: string }): void {
+  /** `icon`: a new icon, or null to go back to the automatic icon. */
+  update(id: string, patch: { title?: string; url?: string; icon?: string | null }): void {
     const node = this.require(id)
     const next: BookmarkNode = { ...node }
+    if (patch.icon !== undefined) {
+      if (node.kind !== 'link') throw new BookmarkError('A folder has no icon.')
+      delete next.icon
+      if (patch.icon !== null) next.icon = this.acceptIcon(patch.icon, node.icon)
+    }
     if (patch.title !== undefined) next.title = bookmarkTitle(patch.title) || (node.kind === 'folder' ? 'New folder' : '')
     if (patch.url !== undefined) {
       if (node.kind !== 'link') throw new BookmarkError('A folder has no address.')
@@ -146,6 +152,22 @@ export class BookmarkStore {
       next.url = url
     }
     this.commit(this.nodes.map((item) => (item.id === id ? next : item)))
+  }
+
+  /**
+   * Gives the icon of a page that finished loading to the bookmarks of exactly that address that
+   * have none; returns how many got it.
+   */
+  setPageIcon(url: string, icon: string): number {
+    const address = bookmarkUrl(url)
+    if (!address) return 0
+    const targets = this.nodes.filter((node) => node.kind === 'link' && node.url === address && !node.icon)
+    if (targets.length === 0) return 0
+    const kept = bookmarkIcon(icon)
+    if (!kept || iconChars(this.nodes) + kept.length * targets.length > BOOKMARK_LIMITS.iconTotalChars) return 0
+    const ids = new Set(targets.map((node) => node.id))
+    this.commit(this.nodes.map((node) => (ids.has(node.id) ? { ...node, icon: kept } : node)))
+    return targets.length
   }
 
   /** Moves an item into a folder (null: the bookmarks bar) at `index` among its new neighbours. */
@@ -166,7 +188,18 @@ export class BookmarkStore {
    * Adds imported bookmarks and folders (each folder before its contents, parents that already
    * exist or are part of the list). Icons beyond the total size allowed are left out.
    */
-  insertAll(added: readonly BookmarkNode[]): void {
+  insertAll(added: readonly BookmarkNode[]): { iconsLeftOut: number } {
+    const { nodes, iconsLeftOut } = this.prepare(added)
+    this.commit([...this.nodes, ...nodes])
+    return { iconsLeftOut }
+  }
+
+  /** Throws the BookmarkError `insertAll` would throw for these items, without changing anything. */
+  checkInsert(added: readonly BookmarkNode[]): void {
+    this.prepare(added)
+  }
+
+  private prepare(added: readonly BookmarkNode[]): { nodes: BookmarkNode[]; iconsLeftOut: number } {
     if (this.nodes.length + added.length > BOOKMARK_LIMITS.nodes) throw tooMany()
     const depths = new Map<string, number>()
     const known = new Map(this.nodes.map((node) => [node.id, node]))
@@ -188,14 +221,28 @@ export class BookmarkStore {
       known.set(node.id, node)
     }
     let budget = BOOKMARK_LIMITS.iconTotalChars - iconChars(this.nodes)
+    let iconsLeftOut = 0
     const nodes = added.map((node) => {
       const { icon, ...rest } = node
       const kept = bookmarkIcon(icon)
-      if (!kept || kept.length > budget) return rest
+      if (!kept || kept.length > budget) {
+        if (icon) iconsLeftOut += 1
+        return rest
+      }
       budget -= kept.length
       return { ...rest, icon: kept }
     })
-    this.commit([...this.nodes, ...nodes])
+    return { nodes, iconsLeftOut }
+  }
+
+  /** A valid icon that fits into the total size allowed for icons (replacing `previous`). */
+  private acceptIcon(icon: string, previous?: string): string {
+    const kept = bookmarkIcon(icon)
+    if (!kept) throw new BookmarkError('This image cannot be used as a bookmark icon.')
+    if (iconChars(this.nodes) - (previous?.length ?? 0) + kept.length > BOOKMARK_LIMITS.iconTotalChars) {
+      throw new BookmarkError('The bookmarks have too many icons already. Remove some icons first.')
+    }
+    return kept
   }
 
   private require(id: string): BookmarkNode {

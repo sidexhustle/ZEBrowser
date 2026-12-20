@@ -92,6 +92,34 @@ describe('application database', () => {
     expect(loaded).toEqual(record())
   })
 
+  it("saves many tabs (restored from a backup) in chunks below SQLite's limit of values", async () => {
+    const db = await open()
+    const many = Array.from({ length: 1500 }, (_, index) => ({ id: `t${index}`, url: `https://linkedin.com/${index}`, title: `${index}` }))
+    const big = record({ tabs: { a1: { tabs: many, activeTabId: 't1499' } } })
+    new SqliteWorkspaceRepository(db).save(big)
+    expect((await loadWorkspace(db)).tabs.a1).toEqual({ tabs: many, activeTabId: 't1499' })
+  })
+
+  it('adds remembered permissions from a backup only where this computer has no answer', async () => {
+    const db = await open()
+    new SqliteWorkspaceRepository(db).save(record())
+    const store = await PermissionStore.load(db)
+    store.remember({ accountId: 'a1', origin: 'https://meet.example', permission: 'media:video', allow: false })
+    const added = store.importMissing([
+      { accountId: 'a1', origin: 'https://meet.example', permission: 'media:video', allow: true },
+      { accountId: 'a1', origin: 'https://meet.example', permission: 'media:audio', allow: true },
+      { accountId: 'a2', origin: 'https://maps.example', permission: 'geolocation', allow: false },
+    ])
+    expect(added).toBe(2)
+    const reloaded = await PermissionStore.load(db)
+    expect(reloaded.get('a1', 'https://meet.example', 'media:video')).toBe(false)
+    expect(reloaded.get('a1', 'https://meet.example', 'media:audio')).toBe(true)
+    expect(reloaded.get('a2', 'https://maps.example', 'geolocation')).toBe(false)
+    // Importing the same answers again adds nothing.
+    expect(store.importMissing([{ accountId: 'a1', origin: 'https://meet.example', permission: 'media:audio', allow: false }])).toBe(0)
+    expect(reloaded.get('a1', 'https://meet.example', 'media:audio')).toBe(true)
+  })
+
   it('keeps remembered permissions when accounts are saved again, and removes them with the account', async () => {
     const db = await open()
     const repository = new SqliteWorkspaceRepository(db)
@@ -221,5 +249,24 @@ describe('application database', () => {
     const result = parseBackup(readFileSync(join(FIXTURES, 'backups/backup-format-v1.json'), 'utf8'))
     expect(result.ok).toBe(true)
     expect(result.ok && result.config.settings).toEqual({ ...DEFAULT_SETTINGS, sleepAfterMinutes: 30 })
+    expect(result.ok && result.content).toEqual({ bookmarks: [], bookmarkCount: 0, tabs: {}, permissions: [] })
+  })
+
+  it('imports a backup of 1.7.0 with bookmarks, open tabs and website permissions (synthetic fixture)', () => {
+    const result = parseBackup(readFileSync(join(FIXTURES, 'backups/backup-format-v2-1.7.json'), 'utf8'))
+    expect(result.ok && result.warnings).toEqual([])
+    if (!result.ok) return
+    expect(result.content.bookmarkCount).toBe(3)
+    expect(result.content.bookmarks.map((item) => item.title)).toEqual(['Docs', 'News'])
+    expect(result.content.tabs['acc-work']).toEqual({
+      tabs: [
+        { url: 'https://linkedin.com/feed', title: 'Feed' },
+        { url: 'https://linkedin.com/jobs', title: 'Jobs' },
+      ],
+      active: 1,
+    })
+    expect(result.content.permissions).toEqual([
+      { accountId: 'acc-work', origin: 'https://meet.example', permission: 'media:audio', allow: true },
+    ])
   })
 })

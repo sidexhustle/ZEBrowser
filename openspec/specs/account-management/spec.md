@@ -78,3 +78,14 @@ The system SHALL name the copy after the original with " (copy)" — or " (copy 
 #### Scenario: Long name
 - **WHEN** the user duplicates an account whose name is 60 characters long
 - **THEN** the copy's name is at most 60 characters, ends with " (copy)", and " (copy)" stays visible when the sidebar shortens the name
+
+### Requirement: Account picture from a link
+The system SHALL let the user use an image from a link as an account picture: the image is downloaded only when the user asks, cut to a square and kept only when the account is saved.
+
+#### Scenario: Picture from a link
+- **WHEN** the user chooses "Image from link…" in the account form, pastes an image link, chooses Use and saves
+- **THEN** the account shows that picture in the sidebar
+
+#### Scenario: Not an image
+- **WHEN** the link does not lead to a supported image
+- **THEN** the reason is shown and the picture does not change

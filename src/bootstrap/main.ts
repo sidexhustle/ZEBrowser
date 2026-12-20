@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, session, shell, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { BookmarkError } from '@core/domain/bookmarks'
+import { ImageError } from '@core/domain/images'
 import { originOf } from '@core/domain/navigation'
 import { parseSavedTabWindows, serializeTabWindows } from '@core/domain/window-placement'
 import { IPC_CHANNELS } from '@core/ipc/channels'
@@ -13,6 +14,7 @@ import { WorkspaceError, WorkspaceService } from '@modules/workspace/workspace-s
 import { AdblockService } from '@infra/adblock/adblock-service'
 import { BackupService } from '@infra/backup/backup-service'
 import { BookmarkFiles } from '@infra/bookmarks/bookmark-files'
+import { ImageDownloader } from '@infra/images/image-downloader'
 import { AccountSessions } from '@infra/browser/account-sessions'
 import { LoginController } from '@infra/browser/logins'
 import { AccountNotifications, notificationIdentity, NotificationSetupError } from '@infra/browser/notifications'
@@ -389,11 +391,16 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     window,
     workspace: service,
     logins: loginStore,
+    permissions: permissionStore,
+    bookmarks: bookmarkStore,
+    copyDatabase: () => copies.copyNow(),
+    newBookmarkId: () => newId('bm'),
     allowLoopbackHttp: TEST_MODE,
     backupsDir: paths.backups,
     newToken: () => newId('import'),
     log,
   })
+  const images = new ImageDownloader({ log, allowLoopback: TEST_MODE })
   const bookmarkFiles = new BookmarkFiles({ window, store: bookmarkStore, newId: () => newId('bm'), log })
   const updates = new UpdateService({
     version: app.getVersion(),
@@ -597,7 +604,9 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'group:move': ({ groupId, delta }) => service.moveGroup(groupId, delta),
     'group:delete': ({ groupId, mode }) => service.deleteGroup(groupId, mode),
     'settings:update': ({ patch }) => service.updateSettings(patch),
-    'bookmarks:add': ({ parentId, title, url, index }) => ({ bookmarkId: bookmarkStore.add({ parentId, title, url, index }).id }),
+    'bookmarks:add': ({ parentId, title, url, index, icon }) => ({
+      bookmarkId: bookmarkStore.add({ parentId, title, url, index, icon }).id,
+    }),
     'bookmarks:addFolder': ({ parentId, title, index }) => ({ bookmarkId: bookmarkStore.addFolder({ parentId, title, index }).id }),
     'bookmarks:addTab': ({ accountId, tabId, icon }) => {
       const tab = service.getRuntime().sessions[accountId]?.tabs.find((item) => item.id === tabId)
@@ -606,7 +615,10 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
       const bookmark = bookmarkStore.addPage({ title: tab.title, url: tab.url, icon })
       return { bookmarkId: bookmark.id, added: bookmarkStore.getRevision() !== revision }
     },
-    'bookmarks:update': ({ bookmarkId, title, url }) => bookmarkStore.update(bookmarkId, { title, url }),
+    'bookmarks:update': ({ bookmarkId, title, url, icon }) => bookmarkStore.update(bookmarkId, { title, url, icon }),
+    'bookmarks:pageIcon': ({ url, icon }) => {
+      bookmarkStore.setPageIcon(url, icon)
+    },
     'bookmarks:move': ({ bookmarkId, parentId, index }) => bookmarkStore.move(bookmarkId, parentId, index),
     'bookmarks:delete': ({ bookmarkId }) => ({ removed: bookmarkStore.remove(bookmarkId) }),
     'bookmarks:open': ({ bookmarkId, newTab }, { sender }) => {
@@ -674,7 +686,9 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'download:clear': () => downloads.clear(),
     'backup:export': (options) => backups.exportToFile(options),
     'backup:chooseImport': () => backups.chooseImport(),
-    'backup:applyImport': ({ token, password, skipPasswords }) => backups.applyImport(token, { password, skipPasswords }),
+    'backup:applyImport': ({ token, password, skipPasswords, restorePermissions }) =>
+      backups.applyImport(token, { password, skipPasswords, restorePermissions }),
+    'image:download': ({ url }) => images.download(url),
     'logins:fill': ({ accountId, tabId, loginId }, { sender }) =>
       loginController.fill(shownPage(sender, accountId, tabId), accountId, loginId),
     'logins:saveFromPage': ({ accountId, tabId }, { sender }) =>
@@ -712,6 +726,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     isUserError: (error): error is Error =>
       error instanceof WorkspaceError ||
       error instanceof BookmarkError ||
+      error instanceof ImageError ||
       error instanceof NotificationSetupError ||
       error instanceof UpdateError ||
       error instanceof LoginError ||

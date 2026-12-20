@@ -12,7 +12,7 @@ import {
   type WindowOpenHandlerResponse,
 } from 'electron'
 import contextMenu from 'electron-context-menu'
-import { hostOf, isWebUrl } from '@core/domain/navigation'
+import { hostOf, isWebUrl, originOf } from '@core/domain/navigation'
 import { clampPopupBounds, popupFeatureBounds } from '@core/domain/popup-bounds'
 import type { AccountId, BrowserTab, ClearDataScope, TabId } from '@core/domain/types'
 import type { SavedTabWindow, WindowPlacement } from '@core/domain/window-placement'
@@ -723,9 +723,17 @@ export class ViewEngine implements BrowserEngine {
     contents.on('did-stop-loading', () => {
       if (!page.failed) this.report(page, { state: 'ready', ...this.history(page) })
     })
+    let shownOrigin: string | null = null
+    /** Counts documents (not in-page address changes): an icon of an earlier document is dropped. */
+    let documents = 0
     contents.on('did-navigate', (_event, url) => {
+      documents += 1
       this.deps.pageReset(contents.id)
-      this.report(page, { url, ...this.history(page) })
+      // Another website's icon must not stay on the tab (or be given to its bookmarks).
+      const origin = originOf(url)
+      const favicon = shownOrigin !== null && origin !== shownOrigin ? { favicon: null } : {}
+      shownOrigin = origin
+      this.report(page, { url, ...favicon, ...this.history(page) })
     })
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) this.report(page, { url, ...this.history(page) })
@@ -746,8 +754,10 @@ export class ViewEngine implements BrowserEngine {
     contents.on('page-favicon-updated', (_event, favicons) => {
       const url = favicons[0]
       if (!url) return
+      const loaded = documents
       void fetchFavicon(contents.session, url).then((favicon) => {
-        if (favicon && !contents.isDestroyed()) this.report(page, { favicon })
+        // Another page may have loaded while the icon loaded.
+        if (favicon && !contents.isDestroyed() && documents === loaded) this.report(page, { favicon })
       })
     })
     contents.on('zoom-changed', (_event, direction) => this.zoom(page.tabId, direction === 'in' ? 'in' : 'out'))

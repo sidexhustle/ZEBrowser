@@ -116,11 +116,22 @@ export const commandSchemas = {
     title: bookmarkTitle,
     url: text(BACKUP_LIMITS.urlLength),
     index: bookmarkIndex.optional(),
+    icon: text(BOOKMARK_LIMITS.iconChars).optional(),
   }),
   'bookmarks:addFolder': z.object({ parentId: id.nullable(), title: bookmarkTitle, index: bookmarkIndex.optional() }),
   /** Bookmarks the page of a tab, once per address; `icon` is its website icon made small by the UI. */
   'bookmarks:addTab': tabRef.extend({ icon: text(BOOKMARK_LIMITS.iconChars).optional() }),
-  'bookmarks:update': z.object({ bookmarkId: id, title: bookmarkTitle.optional(), url: text(BACKUP_LIMITS.urlLength).optional() }),
+  /** `icon`: a small PNG image, or null for the automatic icon (the website's icon when its page is opened). */
+  'bookmarks:update': z.object({
+    bookmarkId: id,
+    title: bookmarkTitle.optional(),
+    url: text(BACKUP_LIMITS.urlLength).optional(),
+    icon: text(BOOKMARK_LIMITS.iconChars).nullable().optional(),
+  }),
+  /** The website icon of a page that finished loading: given to bookmarks of that address that have none. */
+  'bookmarks:pageIcon': z.object({ url: text(BACKUP_LIMITS.urlLength), icon: text(BOOKMARK_LIMITS.iconChars) }),
+  /** Downloads an image the user pasted the link of (account picture, bookmark icon); nothing is stored. */
+  'image:download': z.object({ url: text(4096) }),
   /** `index`: the position among the folder's items once the item has been taken out of its old place. */
   'bookmarks:move': z.object({ bookmarkId: id, parentId: id.nullable(), index: bookmarkIndex }),
   'bookmarks:delete': z.object({ bookmarkId: id }),
@@ -176,7 +187,13 @@ export const commandSchemas = {
 
   'backup:export': z.object({ includePasswords: z.boolean(), password: text(1024).optional() }),
   'backup:chooseImport': empty,
-  'backup:applyImport': z.object({ token: id, password: text(1024).optional(), skipPasswords: z.boolean().optional() }),
+  'backup:applyImport': z.object({
+    token: id,
+    password: text(1024).optional(),
+    skipPasswords: z.boolean().optional(),
+    /** Restore the file's remembered website permissions (answers given on this computer are kept). */
+    restorePermissions: z.boolean().optional(),
+  }),
 
   /** Saved passwords: explicit toolbar actions on the shown page of the active account. */
   'logins:fill': tabRef.extend({ loginId: id }),
@@ -246,6 +263,15 @@ export type ImportChoice =
       removedAccounts: string[]
       /** Number of saved passwords in the file (protected by the file password), or null. */
       passwords: number | null
+      /** Bookmarks and folders in the file, and where they will go. */
+      bookmarks: number
+      bookmarksTo: 'bar' | 'folder'
+      /** Open tabs restored for accounts that are new on this computer. */
+      tabs: number
+      /** Accounts already here that keep their open tabs. */
+      tabsKept: number
+      /** Remembered website permission answers in the file. */
+      permissions: number
     }
 
 interface CommandResults {
@@ -262,7 +288,18 @@ interface CommandResults {
   'bookmarks:export': { status: 'saved' | 'cancelled'; fileName?: string; bookmarks?: number }
   'backup:export': { status: 'saved' | 'cancelled'; fileName?: string; passwords?: number; unreadablePasswords?: number }
   'backup:chooseImport': ImportChoice
-  'backup:applyImport': { status: 'imported'; passwordsAdded: number; passwordsKept: number }
+  'backup:applyImport': {
+    status: 'imported'
+    passwordsAdded: number
+    passwordsKept: number
+    bookmarks: number
+    /** New folder that received the bookmarks, or null when they went onto the empty bookmarks bar. */
+    bookmarkFolder: string | null
+    permissionsAdded: number
+    /** Parts that could not be restored after the accounts were imported (explained in the message). */
+    problems: string[]
+  }
+  'image:download': { dataUrl: string }
   'logins:fill': { status: 'filled' | 'no-form' }
   'logins:saveFromPage': { status: 'saved' | 'updated' | 'unchanged' | 'no-password'; username?: string }
   'logins:reveal': { password: string }

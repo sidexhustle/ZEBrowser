@@ -1,7 +1,7 @@
 {
   "name": "ze-browser",
   "productName": "ZE Browser",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Portable Windows browser for many independent website accounts with one-click switching.",
   "license": "MIT",
   "private": true,

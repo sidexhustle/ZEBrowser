@@ -63,6 +63,24 @@ export class PermissionStore {
     return copies.length
   }
 
+  /**
+   * Adds answers from a backup where this computer has none (answers given here are kept), in one
+   * transaction; the accounts must already be saved. Returns how many were added.
+   */
+  importMissing(decisions: readonly PermissionDecision[], now = Date.now()): number {
+    const added = decisions.filter((decision) => !this.decisions.has(key(decision.accountId, decision.origin, decision.permission)))
+    if (added.length === 0) return 0
+    const queries = []
+    for (let start = 0; start < added.length; start += 500) {
+      queries.push(
+        this.db.orm.insert(sitePermissions).values(added.slice(start, start + 500).map((decision) => ({ ...decision, decidedAt: now }))),
+      )
+    }
+    this.db.transaction(queries)
+    for (const decision of added) this.decisions.set(key(decision.accountId, decision.origin, decision.permission), decision)
+    return added.length
+  }
+
   revoke(accountId: string, origin: string, permission: string): void {
     this.db.transaction([
       this.db.orm
