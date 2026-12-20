@@ -41,6 +41,7 @@ export function createDesktopWorkspaceStore(bridge: ZeBridge): UseBoundStore<Sto
     goHome: (accountId, tabId) => call('tab:home', { accountId, tabId }),
 
     addAccount: (draft) => call('account:add', { draft }),
+    duplicateAccount: (accountId) => call('account:duplicate', { accountId }),
     updateAccount: (accountId, patch) => call('account:update', { accountId, patch }),
     deleteAccount: (accountId) => call('account:delete', { accountId }),
     moveAccount: (accountId, delta) => call('account:move', { accountId, delta }),

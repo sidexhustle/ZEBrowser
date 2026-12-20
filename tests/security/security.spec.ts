@@ -301,6 +301,7 @@ test('a tab window’s interface may only act on its own tab and receives only t
 
   // Commands outside the tab window's fixed set, or naming another tab, are refused.
   expect(await attempt('account:delete', { accountId: accountB.id })).toBe('Not allowed.')
+  expect(await attempt('account:duplicate', { accountId: accountA.id })).toBe('Not allowed.')
   expect(await attempt('backup:export', { includePasswords: false })).toBe('Not allowed.')
   expect(await attempt('settings:update', { patch: { adblock: false } })).toBe('Not allowed.')
   expect(await attempt('logins:reveal', { loginId: 'login-1' })).toBe('Not allowed.')

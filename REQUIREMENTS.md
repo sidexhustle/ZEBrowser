@@ -33,7 +33,8 @@ owner decision recorded in [PRODUCT.md](PRODUCT.md).
 14. The only network traffic initiated by the application itself (not by websites) is the
     owner-triggered update check and ad-block filter downloads.
 15. Web content runs sandboxed with context isolation; web pages never get Node.js access.
-16. Website permissions (camera, microphone, notifications, location…) are asked, never silently granted.
+16. Website permissions (camera, microphone, notifications, location…) are asked, never silently granted; a duplicated
+    account starts with its original's remembered answers (owner decision 2026-12-20).
 16a. Camera and microphone are separate permissions; screen, window and tab capture is refused.
      Website popups cannot hide their frame, origin or close button.
 17. Ad blocking is a single global setting; there are no per-account, per-tab or per-site rules.

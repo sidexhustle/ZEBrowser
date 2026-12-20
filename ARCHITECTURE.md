@@ -172,6 +172,11 @@ sequenceDiagram
 - **Clearing an account's data:** `account:clearData` → `WorkspaceService.clearAccountData` →
   `BrowserEngine.clearAccountData` (cache only, or cookies + storage + caches with its popups closed)
   → open pages reload after signing out. Other accounts, permissions and zoom are untouched.
+- **Duplicating an account:** `account:duplicate` → `WorkspaceService.duplicateAccount` (rules in
+  `core/domain/account-copy.ts`: name "… (copy)", the next colour its group does not use, placed
+  directly below the original) → the handler saves the workspace and `PermissionStore.copyAccount`
+  copies the remembered answers in one transaction, before any page of the copy can ask. The copy's
+  partition `persist:<new id>` starts empty (signed out); saved passwords and tabs stay with the original.
 - **Screen capture:** refused. Electron 45 reports `getDisplayMedia()` and legacy
   `getUserMedia({ chromeMediaSource })` alike as `display-capture`, and the legacy request would
   bypass any picker, so the permission is denied and the display-media handler returns no stream.
@@ -247,7 +252,7 @@ Senders are the main window's interface or a tab window's (which may only send
 | Area | Commands |
 |---|---|
 | State | `state:get` |
-| Accounts | `account:select`, `account:add`, `account:update`, `account:delete`, `account:move`, `account:moveToGroup`, `account:sleep`, `account:sleepAllBackground`, `account:markRead`, `account:clearData` |
+| Accounts | `account:select`, `account:add`, `account:duplicate`, `account:update`, `account:delete`, `account:move`, `account:moveToGroup`, `account:sleep`, `account:sleepAllBackground`, `account:markRead`, `account:clearData` |
 | Groups | `group:add`, `group:rename`, `group:toggle`, `group:move`, `group:delete` |
 | Settings | `settings:update` |
 | Tabs | `tab:select`, `tab:open`, `tab:close`, `tab:reopen`, `tab:navigate`, `tab:back`, `tab:forward`, `tab:reload`, `tab:stop`, `tab:home` |

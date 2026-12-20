@@ -79,6 +79,23 @@ test('edit, sleep and delete an account from its menu', async ({ page }) => {
   await expect(account(page, 'so-business')).toHaveCount(0)
 })
 
+test('duplicate an account from its menu: an active copy directly below it', async ({ page }) => {
+  await open(page)
+  await account(page, 'so-business').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Duplicate account' }).click()
+  const copy = page.locator('button[data-account-id]', { hasText: 'Business (copy)' })
+  await expect(copy).toHaveAttribute('aria-current', 'page')
+  const copyId = await copy.getAttribute('data-account-id')
+  const order = await page
+    .getByTestId('account-list')
+    .locator('button[data-account-id]')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-account-id')))
+  expect(order[order.indexOf('so-business') + 1]).toBe(copyId)
+  await expect(content(page)).toHaveAttribute('data-account-id', copyId!)
+  await expect(content(page)).toHaveAttribute('data-state', 'ready')
+  await expect(account(page, 'so-business')).not.toHaveAttribute('aria-current', 'page')
+})
+
 test('tabs: new, close, reopen, links, back/forward, open in background tab', async ({ page }) => {
   await open(page)
   await expect(tabs(page)).toHaveCount(4)

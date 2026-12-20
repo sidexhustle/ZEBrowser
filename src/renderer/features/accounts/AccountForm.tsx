@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { avatarText } from '@core/domain/identity'
 import { normalizeUrl } from '@core/domain/navigation'
 import { accountSite, detectSiteId, getSite } from '@core/domain/sites'
-import { ACCOUNT_COLORS, SITE_ICONS, type Account, type NotificationMode } from '@core/domain/types'
+import { ACCOUNT_COLORS, ACCOUNT_NAME_MAX, SITE_ICONS, type Account, type NotificationMode } from '@core/domain/types'
 import { cn } from '@/lib/utils'
 import type { AccountDraft } from '@/state/workspace-store'
 import { useWorkspace } from '@/state/workspace-store'
@@ -41,7 +41,11 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const url = normalizeUrl(draft.homeUrl)
-  const nameError = !draft.name.trim() ? 'Enter a name for this account.' : draft.name.length > 60 ? 'Use at most 60 characters.' : null
+  const nameError = !draft.name.trim()
+    ? 'Enter a name for this account.'
+    : draft.name.length > ACCOUNT_NAME_MAX
+      ? `Use at most ${ACCOUNT_NAME_MAX} characters.`
+      : null
   const urlError = !draft.homeUrl.trim()
     ? 'Enter the home page address.'
     : !url

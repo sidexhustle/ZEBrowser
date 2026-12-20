@@ -1,6 +1,14 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
+import { accountCopy } from '@core/domain/account-copy'
 import { hostOf, normalizeUrl } from '@core/domain/navigation'
-import { deleteGroup as deleteGroupPure, moveAccountToGroup, moveAccountWithinGroup, moveItem, newId } from '@core/domain/ordering'
+import {
+  deleteGroup as deleteGroupPure,
+  insertAccountAfter,
+  moveAccountToGroup,
+  moveAccountWithinGroup,
+  moveItem,
+  newId,
+} from '@core/domain/ordering'
 import { detectSiteId, getSite } from '@core/domain/sites'
 import { DEFAULT_SETTINGS, type Account, type AccountId, type TabId } from '@core/domain/types'
 import { orderedAccounts, type WorkspaceState } from '@/state/workspace-types'
@@ -223,6 +231,20 @@ export function createMockWorkspaceStore(): UseBoundStore<StoreApi<WorkspaceStat
         }))
         loadTab(id, session.tabs[0].id)
         return id
+      },
+
+      duplicateAccount: (accountId) => {
+        const state = get()
+        const original = state.accounts.find((item) => item.id === accountId)
+        if (!original) return
+        const copy = accountCopy(original, state.accounts, newId('acc'))
+        const session = newSession(copy.id, copy.homeUrl, getSite(copy.siteId).name, false)
+        set((current) => ({
+          accounts: insertAccountAfter(current.accounts, accountId, copy),
+          sessions: { ...current.sessions, [copy.id]: session },
+          activeAccountId: copy.id,
+        }))
+        loadTab(copy.id, session.tabs[0].id)
       },
 
       updateAccount: (accountId, patch) =>

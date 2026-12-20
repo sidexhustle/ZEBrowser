@@ -1,6 +1,8 @@
+import { accountCopy } from '@core/domain/account-copy'
 import { hostOf, normalizeUrl } from '@core/domain/navigation'
 import {
   deleteGroup as deleteGroupPure,
+  insertAccountAfter,
   moveAccountToGroup,
   moveAccountWithinGroup,
   moveItem,
@@ -200,15 +202,21 @@ export class WorkspaceService implements EngineEvents {
     const id = this.deps.newId('acc')
     const account: Account = { ...draft, name: draft.name.trim(), homeUrl, groupId, id, siteId: detectSiteId(homeUrl) }
     this.accounts.push(account)
-    const now = this.deps.clock.now()
-    this.sessions.set(id, this.newSession(account, now))
-    const previous = this.activeAccountId ? this.sessions.get(this.activeAccountId) : undefined
-    if (previous) previous.lastActiveAt = now
-    this.activeAccountId = id
-    this.initialized = true
-    this.wake(id)
-    this.commit({ config: true, persist: true })
+    this.openNewAccount(account)
     return id
+  }
+
+  /**
+   * A new account directly below the original, with its website, group, picture and options and a
+   * name and colour of its own. It gets a new, empty login session: it starts signed out, without
+   * the original's tabs. (Remembered website permissions are copied by the caller.)
+   */
+  duplicateAccount(accountId: AccountId): AccountId {
+    const original = this.requireAccount(accountId)
+    const copy = accountCopy(original, this.accounts, this.deps.newId('acc'))
+    this.accounts = insertAccountAfter(this.accounts, original.id, copy)
+    this.openNewAccount(copy)
+    return copy.id
   }
 
   updateAccount(accountId: AccountId, patch: Partial<AccountDraft>): void {
@@ -740,6 +748,18 @@ export class WorkspaceService implements EngineEvents {
     const acknowledged = this.acknowledged.get(accountId) ?? 0
     if (raw < acknowledged) this.acknowledged.set(accountId, raw)
     session.unread = account.notifications === 'off' || raw <= acknowledged ? 0 : raw
+  }
+
+  /** Activates a just-created account and opens its home page (its session has one tab). */
+  private openNewAccount(account: Account): void {
+    const now = this.deps.clock.now()
+    this.sessions.set(account.id, this.newSession(account, now))
+    const previous = this.activeAccountId ? this.sessions.get(this.activeAccountId) : undefined
+    if (previous) previous.lastActiveAt = now
+    this.activeAccountId = account.id
+    this.initialized = true
+    this.wake(account.id)
+    this.commit({ config: true, persist: true })
   }
 
   private newSession(account: Account, now: number): AccountSession {

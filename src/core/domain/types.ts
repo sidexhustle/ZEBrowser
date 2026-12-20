@@ -67,6 +67,9 @@ export interface AccountGroup {
 
 export type NotificationMode = 'all' | 'badge-only' | 'off'
 
+/** Longest account name the account form accepts (backups and the UI contract allow longer ones). */
+export const ACCOUNT_NAME_MAX = 60
+
 export interface Account {
   id: AccountId
   groupId: GroupId
