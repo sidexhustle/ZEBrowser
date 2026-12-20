@@ -13,7 +13,7 @@ import {
   parseSavedTabWindows,
   serializeTabWindows,
 } from '@core/domain/window-placement'
-import { isReservedInPage, matchShortcut } from '@core/shortcuts'
+import { isMainWindowOnly, isReservedInPage, matchShortcut } from '@core/shortcuts'
 import { resolveDataRoot } from '@infra/platform/data-paths'
 
 const config: WorkspaceConfig = {
@@ -59,6 +59,12 @@ describe('configuration backup format', () => {
       sidebarWidth: 420,
     })
   })
+
+  it('shows the bookmarks bar unless it was switched off', () => {
+    expect(normalizeSettings({}).bookmarksBar).toBe(true)
+    expect(normalizeSettings({ bookmarksBar: false }).bookmarksBar).toBe(false)
+    expect(normalizeSettings({ bookmarksBar: 'no' }).bookmarksBar).toBe(true)
+  })
 })
 
 describe('keyboard shortcuts', () => {
@@ -79,6 +85,15 @@ describe('keyboard shortcuts', () => {
   it('leaves Ctrl+K to websites while they have focus', () => {
     expect(isReservedInPage(key('k', { ctrl: true })!)).toBe(false)
     expect(isReservedInPage(key('w', { ctrl: true })!)).toBe(true)
+  })
+
+  it('has bookmark shortcuts that act only in the main window', () => {
+    expect(key('d', { ctrl: true })).toEqual({ type: 'bookmark-page' })
+    expect(key('B', { ctrl: true, shift: true })).toEqual({ type: 'toggle-bookmarks-bar' })
+    expect(key('O', { ctrl: true, shift: true })).toEqual({ type: 'bookmark-manager' })
+    expect(key('D', { ctrl: true, shift: true })).toBeNull()
+    expect(isMainWindowOnly(key('d', { ctrl: true })!)).toBe(true)
+    expect(isMainWindowOnly(key('t', { ctrl: true })!)).toBe(false)
   })
 })
 

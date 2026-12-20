@@ -7,6 +7,15 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+### Added
+- **Bookmarks** shared by all accounts and groups (#100): a bookmarks bar below the address bar with
+  nested folders (menus and submenus, a » menu for what does not fit). A click opens a bookmark in
+  the current account's tab, Ctrl+click or middle-click in a new background tab; tab windows show
+  the bar too. The star in the address bar (or Ctrl+D) bookmarks the page; right-click the bar or use
+  Settings › Bookmarks (Ctrl+Shift+O) to add, edit, move and delete; Ctrl+Shift+B shows or hides the bar.
+- **Import and export bookmarks with Chrome and Edge** (#101) through their bookmarks HTML file;
+  imports are placed like Chrome does (a folder "Imported" when the bar already has bookmarks).
+
 ## [1.5.0] — 2026-12-20
 
 ### Added

@@ -242,14 +242,14 @@ test('tabs: open, switch, close and reopen; address bar navigation and errors', 
   await expect(ze.tabs()).toHaveCount(2)
 
   const address = ze.ui.getByTestId('address-field')
-  await address.getByRole('button').click()
+  await address.getByRole('button', { name: /^Address:/u }).click()
   await address.getByRole('textbox', { name: 'Address' }).fill(site.url('/title?count=3&acct=A'))
   await address.getByRole('textbox', { name: 'Address' }).press('Enter')
   await ze.page('/title')
   // Unread count from the page title "(3) Inbox".
   await expect(ze.accountRow('Account A')).toContainText('3')
 
-  await address.getByRole('button').click()
+  await address.getByRole('button', { name: /^Address:/u }).click()
   await address.getByRole('textbox', { name: 'Address' }).fill('not an address')
   await address.getByRole('textbox', { name: 'Address' }).press('Enter')
   await expect(ze.ui.getByTestId('state-invalid-url')).toBeVisible()
@@ -260,7 +260,7 @@ test('tabs: open, switch, close and reopen; address bar navigation and errors', 
   await ze.ui.keyboard.press('Control+Shift+T')
   await expect(ze.tabs()).toHaveCount(2)
 
-  await address.getByRole('button').click()
+  await address.getByRole('button', { name: /^Address:/u }).click()
   await address.getByRole('textbox', { name: 'Address' }).fill('http://127.0.0.1:9/unreachable')
   await address.getByRole('textbox', { name: 'Address' }).press('Enter')
   await expect(ze.ui.getByTestId('state-unavailable')).toBeVisible()

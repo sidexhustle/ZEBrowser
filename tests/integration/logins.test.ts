@@ -76,7 +76,7 @@ describe('saved passwords', () => {
     released.exec(readFileSync(join(FIXTURES, 'database/schema-v2.sql'), 'utf8'))
     released.close()
     db = await openDatabase(join(folder, 'application.db'), { backupsDir: join(folder, 'backups') })
-    expect(db.schemaVersion).toBe(2)
+    expect(db.schemaVersion).toBe(MIGRATIONS.length)
     expect((await LoginStore.load(db, cipher, newId)).list()).toEqual([
       {
         id: 'login-fixture-1',

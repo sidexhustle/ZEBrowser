@@ -26,5 +26,6 @@ export function normalizeSettings(raw: unknown): AppSettings {
         ? Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, raw.sidebarWidth)))
         : DEFAULT_SETTINGS.sidebarWidth,
     savePasswords: typeof raw.savePasswords === 'boolean' ? raw.savePasswords : DEFAULT_SETTINGS.savePasswords,
+    bookmarksBar: typeof raw.bookmarksBar === 'boolean' ? raw.bookmarksBar : DEFAULT_SETTINGS.bookmarksBar,
   }
 }

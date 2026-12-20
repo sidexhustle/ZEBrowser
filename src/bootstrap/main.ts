@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, session, shell, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { BookmarkError } from '@core/domain/bookmarks'
 import { originOf } from '@core/domain/navigation'
 import { parseSavedTabWindows, serializeTabWindows } from '@core/domain/window-placement'
 import { IPC_CHANNELS } from '@core/ipc/channels'
@@ -11,6 +12,7 @@ import { memoryUsage } from '@modules/performance/memory-usage'
 import { WorkspaceError, WorkspaceService } from '@modules/workspace/workspace-service'
 import { AdblockService } from '@infra/adblock/adblock-service'
 import { BackupService } from '@infra/backup/backup-service'
+import { BookmarkFiles } from '@infra/bookmarks/bookmark-files'
 import { AccountSessions } from '@infra/browser/account-sessions'
 import { LoginController } from '@infra/browser/logins'
 import { AccountNotifications, notificationIdentity, NotificationSetupError } from '@infra/browser/notifications'
@@ -19,7 +21,8 @@ import { PermissionController } from '@infra/browser/permissions'
 import { ProfileCleaner } from '@infra/browser/profile-cleaner'
 import { ViewEngine } from '@infra/browser/view-engine'
 import { registerCommandServer, type CommandHandlers } from '@infra/ipc/command-server'
-import { StatePublisher } from '@infra/ipc/state-publisher'
+import { StatePublisher, type StateParts } from '@infra/ipc/state-publisher'
+import { BookmarkStore } from '@infra/persistence/bookmark-store'
 import { DatabaseError, type AppDatabase } from '@infra/persistence/database'
 import { AutomaticCopies } from '@infra/persistence/automatic-copies'
 import { askWithDialog, openSettingsDatabase, RECOVERY_CHOICES, type RecoveryChoice } from './database-recovery'
@@ -189,6 +192,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
   await cleaner.retryPending(new Set(record.accounts.map((account) => account.id)))
   const permissionStore = await PermissionStore.load(db)
   const loginStore = await LoginStore.load(db, windowsUserCipher, () => newId('login'))
+  const bookmarkStore = await BookmarkStore.load(db, () => newId('bm'))
   const meta = new MetaStore(db)
   const uiPreload = join(import.meta.dirname, '../preload/index.cjs')
   const window = createMainWindow({
@@ -390,6 +394,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     newToken: () => newId('import'),
     log,
   })
+  const bookmarkFiles = new BookmarkFiles({ window, store: bookmarkStore, newId: () => newId('bm'), log })
   const updates = new UpdateService({
     version: app.getVersion(),
     isPackaged: app.isPackaged,
@@ -421,9 +426,10 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
   /**
    * The state for one window's interface. The main window gets everything; a tab window only what
    * its own tab needs: its account (with the names and pictures of its group, for the avatar
-   * letters), its tab, its questions and its account's saved logins (without passwords).
+   * letters), its tab, its questions and its account's saved logins (without passwords). Both get
+   * the bookmarks, which belong to no account.
    */
-  const stateFor = (includeConfig: boolean, target: WebContents): Omit<AppState, 'revision'> => {
+  const stateFor = (include: StateParts, target: WebContents): Omit<AppState, 'revision'> => {
     const targetWindow = BrowserWindow.fromWebContents(target)
     const perWindow = {
       find: engine.getFind(target),
@@ -433,11 +439,12 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
       notificationStatus: accountNotifications.status(),
       updates: updates.state(),
       app: appInfo,
+      bookmarks: include.bookmarks ? bookmarkStore.list() : undefined,
     }
     if (target === ui) {
       return {
         configRevision: service.getConfigRevision(),
-        config: includeConfig ? service.getConfig() : undefined,
+        config: include.config ? service.getConfig() : undefined,
         runtime: service.getRuntime(),
         downloads: downloads.list(),
         prompts: allPrompts(),
@@ -454,7 +461,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     const session = owner ? runtime.sessions[owner.accountId] : undefined
     return {
       configRevision: service.getConfigRevision(),
-      config: includeConfig
+      config: include.config
         ? {
             groups: config.groups.filter((group) => group.id === groupId),
             accounts: config.accounts.filter((account) => account.groupId === groupId),
@@ -478,7 +485,11 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
       ...perWindow,
     }
   }
-  const statePublisher = new StatePublisher(stateFor, () => service.getConfigRevision())
+  const statePublisher = new StatePublisher(
+    stateFor,
+    () => service.getConfigRevision(),
+    () => bookmarkStore.getRevision(),
+  )
   statePublisher.addTarget(ui)
   publisher = statePublisher
 
@@ -505,6 +516,11 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     accountNotifications.reconcile()
     statePublisher.schedule()
     if ((change.persist || change.config) && !saveTimer) saveTimer = setTimeout(save, SAVE_DELAY_MS)
+  })
+  // Bookmarks are already saved when they change; the automatic copies keep them too.
+  bookmarkStore.onChange(() => {
+    statePublisher.schedule()
+    copies.noteChange()
   })
   service.onSettingsChanged((settings, previous) => {
     if (settings.theme !== previous.theme && !window.isDestroyed()) {
@@ -581,6 +597,32 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'group:move': ({ groupId, delta }) => service.moveGroup(groupId, delta),
     'group:delete': ({ groupId, mode }) => service.deleteGroup(groupId, mode),
     'settings:update': ({ patch }) => service.updateSettings(patch),
+    'bookmarks:add': ({ parentId, title, url, index }) => ({ bookmarkId: bookmarkStore.add({ parentId, title, url, index }).id }),
+    'bookmarks:addFolder': ({ parentId, title, index }) => ({ bookmarkId: bookmarkStore.addFolder({ parentId, title, index }).id }),
+    'bookmarks:addTab': ({ accountId, tabId, icon }) => {
+      const tab = service.getRuntime().sessions[accountId]?.tabs.find((item) => item.id === tabId)
+      if (!tab || tab.state === 'invalid-url') throw new BookmarkError('This page cannot be bookmarked.')
+      const revision = bookmarkStore.getRevision()
+      const bookmark = bookmarkStore.addPage({ title: tab.title, url: tab.url, icon })
+      return { bookmarkId: bookmark.id, added: bookmarkStore.getRevision() !== revision }
+    },
+    'bookmarks:update': ({ bookmarkId, title, url }) => bookmarkStore.update(bookmarkId, { title, url }),
+    'bookmarks:move': ({ bookmarkId, parentId, index }) => bookmarkStore.move(bookmarkId, parentId, index),
+    'bookmarks:delete': ({ bookmarkId }) => ({ removed: bookmarkStore.remove(bookmarkId) }),
+    'bookmarks:open': ({ bookmarkId, newTab }, { sender }) => {
+      const url = bookmarkStore.get(bookmarkId)?.url
+      if (!url) throw new BookmarkError('This bookmark no longer exists.')
+      // The target is decided here, not by the UI: a click right after switching accounts opens in the new one.
+      const owner = engine.tabWindowOf(sender)
+      if (owner) return service.navigate(owner.accountId, owner.tabId, url)
+      const accountId = service.getRuntime().activeAccountId
+      if (!accountId) throw new WorkspaceError('Add an account first.')
+      const active = service.getActiveTab()
+      if (newTab || !active || engine.isInTabWindow(active.tabId)) void service.openTab(accountId, url, { background: Boolean(newTab) })
+      else service.navigate(active.accountId, active.tabId, url)
+    },
+    'bookmarks:import': () => bookmarkFiles.importFromFile(),
+    'bookmarks:export': () => bookmarkFiles.exportToFile(),
     'tab:select': ({ accountId, tabId }) => service.selectTab(accountId, tabId),
     'tab:open': ({ accountId, url, background }) => void service.openTab(accountId, url, { background }),
     'tab:close': ({ accountId, tabId }) => service.closeTab(accountId, tabId),
@@ -669,6 +711,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     handlers,
     isUserError: (error): error is Error =>
       error instanceof WorkspaceError ||
+      error instanceof BookmarkError ||
       error instanceof NotificationSetupError ||
       error instanceof UpdateError ||
       error instanceof LoginError ||

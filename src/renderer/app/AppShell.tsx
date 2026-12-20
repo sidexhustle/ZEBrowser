@@ -1,4 +1,5 @@
 import { SIDEBAR_WIDTH } from '@core/domain/types'
+import { BookmarksBar } from '@/features/bookmarks/BookmarksBar'
 import { FindBar } from '@/features/browser/FindBar'
 import { PromptBar } from '@/features/browser/PromptBar'
 import { TabStrip, Toolbar } from '@/features/browser/TopArea'
@@ -19,7 +20,7 @@ const SIZING = { width: SIDEBAR_WIDTH.default, min: SIDEBAR_WIDTH.min, max: SIDE
  */
 const captionArea = isDesktop ? 'native' : new URLSearchParams(window.location.search).get('frame') === '0' ? 'none' : 'placeholder'
 
-/** Main window — layout "Workbench": sidebar, tab strip, toolbar, page. */
+/** Main window — layout "Workbench": sidebar, tab strip, toolbar, bookmarks bar, page. */
 export function AppShell() {
   const { width, handleProps } = useSidebarResize(SIZING)
   return (
@@ -30,6 +31,7 @@ export function AppShell() {
         <Toolbar />
         {isDesktop && (
           <>
+            <BookmarksBar />
             <FindBar />
             <PromptBar />
             <NoticeBar />

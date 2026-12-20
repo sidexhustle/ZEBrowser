@@ -1,0 +1,127 @@
+## Purpose
+
+Lets the user keep one set of bookmarks and nested folders for all accounts, open them from a bar below the toolbar, and move them to and from Chrome and Edge.
+
+## ADDED Requirements
+
+### Requirement: Bookmarks shared by all accounts
+The system SHALL keep one set of bookmarks and nested folders for the whole app — the same for every account and group — and SHALL keep them across restarts.
+
+#### Scenario: Another account
+- **WHEN** the user switches to an account of another group
+- **THEN** the bookmarks bar shows the same bookmarks
+
+#### Scenario: Restart
+- **WHEN** the app restarts
+- **THEN** all bookmarks and folders are there in the same order
+
+### Requirement: Bookmarks bar
+The system SHALL show the bookmarks on a bar below the toolbar of the main window, each with its website icon or a generic icon and its name. Folders SHALL open a menu and subfolders a submenu at any depth; bookmarks that do not fit on the bar SHALL be listed in a menu at its end.
+
+#### Scenario: Nested folders
+- **WHEN** the user opens a folder on the bar and points at a subfolder in it
+- **THEN** the subfolder's bookmarks are shown in a submenu
+
+#### Scenario: Not enough room
+- **WHEN** the bookmarks do not fit on the bar
+- **THEN** the ones that do not fit are listed in the "»" menu at the end of the bar
+
+#### Scenario: No bookmarks yet
+- **WHEN** there are no bookmarks
+- **THEN** the bar explains how to add bookmarks and offers to import them
+
+### Requirement: Open a bookmark
+The system SHALL open a clicked bookmark in the current tab of the current account and SHALL open it in a new background tab of that account on Ctrl+click or middle-click. When the current tab is shown in its own window, or the account has no tab, a click SHALL open a new tab. Without any account, bookmarks SHALL not open.
+
+#### Scenario: Click
+- **WHEN** the user clicks a bookmark while account A is current
+- **THEN** its address opens in the current tab of account A
+
+#### Scenario: Ctrl+click
+- **WHEN** the user Ctrl+clicks or middle-clicks a bookmark
+- **THEN** it opens in a new background tab of the current account and the current tab stays shown
+
+### Requirement: Bookmark the current page
+The system SHALL bookmark the page of the current tab — its address, title and website icon — at the end of the bookmarks bar when the user chooses the star in the address field or presses Ctrl+D, and SHALL then offer to rename it, choose its folder or remove it. A page whose address is already bookmarked SHALL show a filled star and SHALL be edited instead of added again.
+
+#### Scenario: Star
+- **WHEN** the user chooses the star on a page that is not bookmarked
+- **THEN** the page appears at the end of the bookmarks bar and a panel shows its name and folder
+
+#### Scenario: Already bookmarked
+- **WHEN** the user presses Ctrl+D on a page that is already bookmarked
+- **THEN** no second bookmark is added and the panel edits the existing one
+
+#### Scenario: Remove
+- **WHEN** the user chooses Remove in the panel
+- **THEN** the bookmark is deleted and the star is no longer filled
+
+### Requirement: Organise bookmarks
+The system SHALL let the user add bookmarks and folders, change a bookmark's name, address and folder, change a folder's name and parent folder, move items up or down, and delete them — from the bar's right-click menu and from Settings › Bookmarks. Deleting a folder that contains items SHALL ask first. Addresses SHALL be web addresses; a folder SHALL not be moved into itself or into one of its subfolders.
+
+#### Scenario: Move into a folder
+- **WHEN** the user edits a bookmark on the bar and chooses folder "News"
+- **THEN** the bookmark leaves the bar and is the last item of "News"
+
+#### Scenario: Delete a folder with contents
+- **WHEN** the user deletes a folder that contains bookmarks and confirms
+- **THEN** the folder and everything in it are deleted
+
+#### Scenario: Not a web address
+- **WHEN** the user saves a bookmark with an address that is not a web address
+- **THEN** the bookmark is not saved and the reason is shown
+
+### Requirement: Show or hide the bookmarks bar
+The system SHALL show the bookmarks bar by default and SHALL let the user hide or show it with Ctrl+Shift+B, the bar's right-click menu or Settings › Bookmarks, remembering the choice.
+
+#### Scenario: Hide
+- **WHEN** the user presses Ctrl+Shift+B while the bar is shown
+- **THEN** the bar is hidden in every window, also after a restart, until the user shows it again
+
+### Requirement: Bookmark shortcuts
+The system SHALL bookmark the current page with Ctrl+D, toggle the bar with Ctrl+Shift+B and open Settings › Bookmarks with Ctrl+Shift+O in the main window, also while a web page there has keyboard focus. In a tab window these keys SHALL go to its web page.
+
+#### Scenario: Ctrl+D in a page
+- **WHEN** a web page in the main window has focus and the user presses Ctrl+D
+- **THEN** the page is bookmarked and the bookmark panel opens
+
+#### Scenario: Tab window
+- **WHEN** a web page in a tab window has focus and the user presses Ctrl+D
+- **THEN** the key goes to the web page and nothing is bookmarked
+
+### Requirement: Export bookmarks for Chrome and Edge
+The system SHALL export all bookmarks and folders to a bookmarks HTML file in the format of Chrome's bookmark export — the bookmarks-bar folder, nested folders, names, addresses, dates and icons — so that Chrome and Edge import it.
+
+#### Scenario: Export
+- **WHEN** the user chooses Export… in Settings › Bookmarks
+- **THEN** a bookmarks HTML file with all bookmarks in the bookmarks-bar folder is saved where the user chose
+
+#### Scenario: Round trip
+- **WHEN** the exported file is imported into an empty ZE Browser
+- **THEN** the same bookmarks and folders appear on the bar in the same order
+
+### Requirement: Import bookmarks from Chrome and Edge
+The system SHALL import bookmarks HTML files of Chrome, Edge and other browsers, keeping folders, order, names and addresses, and SHALL place them like Chrome: with an empty bar, the file's bookmarks-bar items go onto the bar and the rest into a new folder "Imported"; otherwise everything goes into a new folder "Imported", "Imported (1)" and so on. Duplicates SHALL be kept.
+
+#### Scenario: Empty bar
+- **WHEN** the user imports a Chrome export while there are no bookmarks
+- **THEN** the file's bookmarks-bar items are on the bar and its other bookmarks are in the folder "Imported"
+
+#### Scenario: Bar with bookmarks
+- **WHEN** the user imports a file while the bar already has bookmarks and a folder "Imported" exists
+- **THEN** everything from the file is in a new folder "Imported (1)" at the end of the bar
+
+#### Scenario: Entries that are not web addresses
+- **WHEN** the file contains `javascript:` or `file:` bookmarks
+- **THEN** they are skipped, the others are imported and the number skipped is shown
+
+### Requirement: Bookmark files are checked before anything changes
+The system SHALL refuse a file that is not a bookmarks HTML file, larger than 50 MB, nested deeper than 32 levels or that would bring the number of bookmarks and folders above 10,000, SHALL explain why and SHALL change nothing. Names longer than 300 characters SHALL be shortened; icons that are not small PNG images SHALL be left out.
+
+#### Scenario: Foreign file
+- **WHEN** the user chooses a file that is not a bookmarks HTML file
+- **THEN** an explanation is shown and the bookmarks do not change
+
+#### Scenario: Too many bookmarks
+- **WHEN** an import would make more than 10,000 bookmarks and folders
+- **THEN** it is refused with an explanation and nothing is imported

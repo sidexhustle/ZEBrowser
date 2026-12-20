@@ -23,6 +23,11 @@ export type ShortcutIntent =
   | { type: 'zoom'; action: 'in' | 'out' | 'reset' }
   | { type: 'settings' }
   | { type: 'toggle-fullscreen' }
+  /** Bookmark the page of the current tab (or edit its bookmark). */
+  | { type: 'bookmark-page' }
+  | { type: 'toggle-bookmarks-bar' }
+  /** Settings › Bookmarks. */
+  | { type: 'bookmark-manager' }
   /** A notification activated an account in the main process. */
   | { type: 'show-browser' }
 
@@ -54,6 +59,8 @@ export function matchShortcut({ key, ctrl: control, alt, shift, meta }: KeyInput
 
   if (shift && lower === 't') return { type: 'tab-reopen' }
   if (key === 'Tab') return { type: 'tab-step', delta: shift ? -1 : 1 }
+  if (shift && lower === 'b') return { type: 'toggle-bookmarks-bar' }
+  if (shift && lower === 'o') return { type: 'bookmark-manager' }
   if (shift) return null
   if (/^[1-8]$/u.test(key)) return { type: 'tab-index', index: Number(key) - 1 }
   switch (lower) {
@@ -71,6 +78,8 @@ export function matchShortcut({ key, ctrl: control, alt, shift, meta }: KeyInput
       return { type: 'reload' }
     case 'f':
       return { type: 'find-in-page' }
+    case 'd':
+      return { type: 'bookmark-page' }
     case ',':
       return { type: 'settings' }
     case '+':
@@ -101,6 +110,9 @@ export const SHORTCUTS: { keys: string; action: string; section: 'Accounts' | 'T
   { keys: 'Alt+Home', action: 'Home page of the account', section: 'Page' },
   { keys: 'Ctrl+F', action: 'Find in page', section: 'Page' },
   { keys: 'Ctrl+Plus / Ctrl+Minus / Ctrl+0', action: 'Zoom in / out / reset', section: 'Page' },
+  { keys: 'Ctrl+D', action: 'Bookmark this page', section: 'Page' },
+  { keys: 'Ctrl+Shift+B', action: 'Show or hide the bookmarks bar', section: 'App' },
+  { keys: 'Ctrl+Shift+O', action: 'Bookmarks (in Settings)', section: 'App' },
   { keys: 'F11', action: 'Full screen', section: 'App' },
   { keys: 'Ctrl+,', action: 'Settings', section: 'App' },
   { keys: 'Esc', action: 'Close settings, dialog or find bar', section: 'App' },
@@ -116,5 +128,17 @@ export function isReservedInPage(intent: ShortcutIntent): boolean {
 
 /** Intents that need the app's own controls to have keyboard focus (e.g. the address field). */
 export function needsUiFocus(intent: ShortcutIntent): boolean {
-  return intent.type === 'focus-address' || intent.type === 'find-in-page' || intent.type === 'find-account' || intent.type === 'settings'
+  return (
+    intent.type === 'focus-address' ||
+    intent.type === 'find-in-page' ||
+    intent.type === 'find-account' ||
+    intent.type === 'settings' ||
+    intent.type === 'bookmark-page' ||
+    intent.type === 'bookmark-manager'
+  )
+}
+
+/** Bookmark shortcuts act in the main window only; in a tab window the key goes to its page. */
+export function isMainWindowOnly(intent: ShortcutIntent): boolean {
+  return intent.type === 'bookmark-page' || intent.type === 'toggle-bookmarks-bar' || intent.type === 'bookmark-manager'
 }

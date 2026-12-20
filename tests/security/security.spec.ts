@@ -52,7 +52,7 @@ test('web pages cannot open local files; the address bar only accepts web addres
   expect(page.url()).toContain('/account?acct=A')
 
   const address = ze.ui.getByTestId('address-field')
-  await address.getByRole('button').click()
+  await address.getByRole('button', { name: /^Address:/u }).click()
   await address.getByRole('textbox', { name: 'Address' }).fill('file:///C:/Windows/win.ini')
   await address.getByRole('textbox', { name: 'Address' }).press('Enter')
   await expect(ze.ui.getByTestId('state-invalid-url')).toBeVisible()
@@ -97,6 +97,9 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
       ['account:delete', { accountId: 42 }],
       ['shell:openExternal', { url: 'file:///C:/' }],
       ['settings:update', { patch: { sidebarWidth: 1_000_000 } }],
+      ['bookmarks:add', { parentId: null, title: 'x', url: 42 }],
+      ['bookmarks:open', { bookmarkId: '../../Windows' }],
+      ['bookmarks:move', { bookmarkId: 'bm-1', parentId: null, index: -1 }],
     ] as const) {
       try {
         await bridge.invoke(command, payload)
@@ -107,7 +110,15 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
     }
     return errors
   })
-  expect(result).toEqual(['Invalid request.', 'Invalid request.', 'Unknown command.', 'Invalid request.'])
+  expect(result).toEqual([
+    'Invalid request.',
+    'Invalid request.',
+    'Unknown command.',
+    'Invalid request.',
+    'Invalid request.',
+    'Invalid request.',
+    'Invalid request.',
+  ])
 })
 
 test('website permissions are denied unless the user allows them', async ({ ze }) => {
@@ -302,6 +313,12 @@ test('a tab window’s interface may only act on its own tab and receives only t
   // Commands outside the tab window's fixed set, or naming another tab, are refused.
   expect(await attempt('account:delete', { accountId: accountB.id })).toBe('Not allowed.')
   expect(await attempt('account:duplicate', { accountId: accountA.id })).toBe('Not allowed.')
+  // Bookmarks are shared by all accounts: a tab window may open one in its own tab, not change them.
+  expect(await attempt('bookmarks:add', { parentId: null, title: 'x', url: 'https://example.com/' })).toBe('Not allowed.')
+  expect(await attempt('bookmarks:delete', { bookmarkId: 'bm-1' })).toBe('Not allowed.')
+  expect(await attempt('bookmarks:import', {})).toBe('Not allowed.')
+  expect(await attempt('bookmarks:export', {})).toBe('Not allowed.')
+  expect(await attempt('bookmarks:open', { bookmarkId: 'bm-missing' })).toBe('This bookmark no longer exists.')
   expect(await attempt('backup:export', { includePasswords: false })).toBe('Not allowed.')
   expect(await attempt('settings:update', { patch: { adblock: false } })).toBe('Not allowed.')
   expect(await attempt('logins:reveal', { loginId: 'login-1' })).toBe('Not allowed.')

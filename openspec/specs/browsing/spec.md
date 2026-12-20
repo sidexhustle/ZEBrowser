@@ -104,7 +104,7 @@ The system SHALL let the user move a tab into its own window (for example on a s
 - **THEN** the tab opens in the main window in the same account; a sign-in popup opens over the tab window
 
 ### Requirement: Tab window controls
-The tab window SHALL show its account (avatar, name and website) and provide Back, Forward, Reload/Stop, Home, the address field, find, zoom, saved passwords, the website questions of its page and Move back to main window. Its keyboard shortcuts SHALL act on its own page.
+The tab window SHALL show its account (avatar, name and website) and provide Back, Forward, Reload/Stop, Home, the address field, find, zoom, saved passwords, the website questions of its page and Move back to main window, and SHALL show the bookmarks bar when it is switched on, opening a clicked bookmark in its own page. Its keyboard shortcuts SHALL act on its own page.
 
 #### Scenario: Navigate in the tab window
 - **WHEN** the user enters an address, goes back or forward, reloads or presses Ctrl+L, F5, Alt+Left or Ctrl+F in the tab window
@@ -113,6 +113,10 @@ The tab window SHALL show its account (avatar, name and website) and provide Bac
 #### Scenario: Website question in a tab window
 - **WHEN** the page in a tab window asks for a permission or offers to save a password
 - **THEN** the question appears in that tab window and not in the main window
+
+#### Scenario: Bookmark in a tab window
+- **WHEN** the user clicks a bookmark on the bookmarks bar of a tab window
+- **THEN** it opens in the page of that window and the main window does not change
 
 ### Requirement: Return a tab to the main window
 Closing a tab window SHALL move its page back into the main window's tab strip without switching accounts; Move back to main window SHALL also show the account and tab in the main window. Closing the main window SHALL quit the app.

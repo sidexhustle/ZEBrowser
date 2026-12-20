@@ -99,6 +99,8 @@ export interface AppSettings {
   sidebarWidth: number
   /** Offer to save the password after signing in on a website. */
   savePasswords: boolean
+  /** Show the bookmarks bar below the toolbar. */
+  bookmarksBar: boolean
 }
 
 export const SIDEBAR_WIDTH = { default: 248, min: 64, max: 420 } as const
@@ -170,4 +172,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   sidebarWidth: SIDEBAR_WIDTH.default,
   savePasswords: true,
+  bookmarksBar: true,
 }

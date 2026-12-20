@@ -177,6 +177,17 @@ sequenceDiagram
   directly below the original) → the handler saves the workspace and `PermissionStore.copyAccount`
   copies the remembered answers in one transaction, before any page of the copy can ask. The copy's
   partition `persist:<new id>` starts empty (signed out); saved passwords and tabs stay with the original.
+- **Bookmarks** (shared by all accounts, desktop app only): `BookmarkStore`
+  (`src/infrastructure/persistence/bookmark-store.ts`) keeps the tree in memory and writes each
+  change in one transaction (rules in `src/core/domain/bookmarks.ts`); `StatePublisher` sends
+  `AppState.bookmarks` to a window only when the bookmark revision changed for it (tab windows get
+  them too). The UI shows `BookmarksBar`, `BookmarkStar` and Settings › Bookmarks
+  (`src/renderer/features/bookmarks/`). `bookmarks:open` takes only the bookmark id: the main process
+  reads the address and the target from the sender — a tab window's own tab, or the active tab of
+  the active account at that moment. Bookmark files: `src/core/domain/bookmark-html.ts` (Chrome's
+  export format, a tolerant reader without an HTML engine, Chrome's placement rules) and
+  `BookmarkFiles` (`src/infrastructure/bookmarks/`, native dialogs). Ctrl+D, Ctrl+Shift+B and
+  Ctrl+Shift+O act in the main window only; `ViewEngine` leaves them to pages of tab windows.
 - **Screen capture:** refused. Electron 45 reports `getDisplayMedia()` and legacy
   `getUserMedia({ chromeMediaSource })` alike as `display-capture`, and the legacy request would
   bypass any picker, so the permission is denied and the display-media handler returns no stream.
@@ -262,6 +273,7 @@ Senders are the main window's interface or a tab window's (which may only send
 | Downloads | `download:open`, `download:showInFolder`, `download:cancel`, `download:clear` |
 | Backup | `backup:export` (optionally with protected saved passwords), `backup:chooseImport`, `backup:applyImport` (file password or skip) |
 | Saved passwords | `logins:fill`, `logins:saveFromPage` (only the page shown in the sender's window: the active tab of the active account, or a tab window's own tab), `logins:delete`, `logins:reveal` (Show/Copy in the main window's UI) |
+| Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update`, `bookmarks:move`, `bookmarks:delete`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
 | Other | `adblock:update`, `app:openDataFolder`, `app:createDesktopShortcut` (portable Windows build), `performance:memory` |
 | Windows notifications | `notifications:enableWindows`, `notifications:disableWindows` |
 | Manual updates | `updates:check`, `updates:install`, `updates:openRelease` |
@@ -373,6 +385,7 @@ new issue and a demonstrated need:
 | Account sessions, permissions, downloads, favicons, login-data deletion | `src/infrastructure/browser/` |
 | Adblock | `src/infrastructure/adblock/adblock-service.ts` |
 | Export and import | `src/core/domain/backup.ts`, `src/infrastructure/backup/backup-service.ts` |
+| Bookmarks (tree rules, Chrome/Edge files, store, bar, star, manager) | `src/core/domain/bookmarks.ts`, `src/core/domain/bookmark-html.ts`, `src/infrastructure/persistence/bookmark-store.ts`, `src/infrastructure/bookmarks/`, `src/renderer/features/bookmarks/`, `src/renderer/features/settings/sections/BookmarksSection.tsx` |
 | Database, migrations, repositories | `src/infrastructure/persistence/` |
 | Data folder and logging | `src/infrastructure/platform/` |
 | Command server and state push | `src/infrastructure/ipc/` |
@@ -397,7 +410,7 @@ Project modules (field in the GitHub Project) and where their code lives:
 |---|---|
 | Accounts | `src/core/domain/`, `src/modules/workspace/`, `src/renderer/features/accounts/`, `src/renderer/features/groups/` |
 | Sidebar & UI | `src/renderer/app/`, `src/renderer/features/sidebar/`, `src/renderer/features/browser/`, `src/renderer/components/ui/`, `src/renderer/styles/` |
-| Navigation & Tabs | `src/modules/workspace/`, `src/infrastructure/browser/view-engine.ts`, `src/core/shortcuts.ts` |
+| Navigation & Tabs | `src/modules/workspace/`, `src/infrastructure/browser/view-engine.ts`, `src/core/shortcuts.ts`, bookmarks (`src/core/domain/bookmarks.ts`, `src/renderer/features/bookmarks/`) |
 | Web Platform | `src/infrastructure/browser/` (popups, permissions, downloads, favicons) |
 | Performance | `src/modules/sleep/`, lazy loading in `workspace-service.ts`, `scripts/benchmark.ts` |
 | Privacy & Adblock | `src/infrastructure/adblock/`, `src/infrastructure/browser/permissions.ts`, `account-sessions.ts` |

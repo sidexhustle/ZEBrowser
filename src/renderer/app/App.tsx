@@ -3,6 +3,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AccountDialog } from '@/features/accounts/AccountDialog'
 import { ClearDataDialog } from '@/features/accounts/ClearDataDialog'
 import { DeleteAccountDialog } from '@/features/accounts/DeleteAccountDialog'
+import { BookmarkDialog, DeleteBookmarkDialog } from '@/features/bookmarks/BookmarkDialogs'
 import { Toaster } from '@/features/feedback/Toaster'
 import { DeleteGroupDialog } from '@/features/groups/DeleteGroupDialog'
 import { WelcomeScreen } from '@/features/onboarding/WelcomeScreen'
@@ -57,6 +58,8 @@ export function App() {
       <DeleteAccountDialog />
       <ClearDataDialog />
       <DeleteGroupDialog />
+      <BookmarkDialog />
+      <DeleteBookmarkDialog />
       <Toaster />
     </TooltipProvider>
   )

@@ -39,7 +39,8 @@ browser navigation and web features (login popups, downloads, uploads, permissio
 notifications, find, zoom, fullscreen), sleeping accounts and memory
 use per account, clearing one account's website data, global ad blocking, saved passwords per
 account, backup and restore (with pictures and protected saved passwords), tabs in their own
-windows (second monitor), portable distribution, manual update check.
+windows (second monitor), bookmarks shared by all accounts (with import/export for Chrome and Edge),
+portable distribution, manual update check.
 
 **Out of scope:** sync or any cloud service, application accounts/registration, telemetry,
 copying login cookies between computers, password generation, remote backend, browser extensions store, split view, a second main window with its own sidebar, translation, screen sharing
@@ -67,6 +68,7 @@ workspaces that hide accounts, per-tab or per-site ad-block rules, enterprise/te
 | 2026-12-20 | **Tabs in their own windows** (#86, "a page on my second monitor and a page on my main monitor, I interact with them at the same time"): of three options (pop a tab out, a full second window with sidebar, split view) the owner chose the **pop-out**; closing it moves the page back to the main window; pop-out windows reopen on the same monitor and position after a restart; the pop-out has Back, Forward, Reload and an address bar ([decision 0015](docs/decisions/0015-tab-windows.md)) |
 | 2026-12-20 | **No images or screenshots** in the README, documentation, wiki or releases ("I don't want people to know which websites I use it for"); screenshots are captured locally only (`docs/screenshots/` is git-ignored). The websites the owner uses are never named in code, tests, demo data, documentation, issues or releases — use neutral examples such as `example.com` |
 | 2026-12-20 | **Duplicate account** (#96, "I want duplicate account on the left side bar"): after discussing what a copy contains, the owner accepted copying the website, group, picture, website icon, *Never sleep*, notification setting and the **remembered website permissions** (allowed and blocked — an exception to asking per account); the copy is named "… (copy)", gets the next free colour of its group, goes directly below the original and starts signed out; sign-in, saved passwords and tabs are never copied |
+| 2026-12-20 | **Bookmarks** (#99: "all accounts, groups can see it. Put it below address bar like chrome/edge, support nested folder level bookmark"; "the bookmark import/export must match the behavior of chrome/edge"): one set of bookmarks and nested folders for all accounts on a bar below the address bar, the star/Ctrl+D, Settings › Bookmarks, import and export through the bookmarks HTML file Chrome and Edge use, placed like Chrome places imports. Decided by the agent: a click opens the bookmark in the current account's tab (Ctrl+click/middle-click: a new background tab); tab windows show the bar and open bookmarks in their own page; not in this version (proposed as ideas): bookmarks in *Backup and restore*, drag and drop, importing directly from an installed Chrome/Edge |
 | 2026-12-19 | Decided under the delegation: licence MIT (#3); honest default user agent (#64); idea #46 (memory per account) included in v1.0; idea #67 (screen sharing) withdrawn after the code review — Electron 45 cannot stop websites from bypassing a picker, so screen capture stays refused |
 
 ### Assumptions made autonomously (overnight build, 2026-12-19) — accepted under the delegation

@@ -10,7 +10,7 @@ Paths are relative to the data folder (`<ZE Browser folder>\data` in the portabl
 
 | Location | Contents | Written by |
 |---|---|---|
-| `application.db` | Groups, accounts, open tabs, settings, remembered permission answers, saved passwords (encrypted for the Windows user), pending deletions, window position | `src/infrastructure/persistence/` |
+| `application.db` | Groups, accounts, open tabs, settings, remembered permission answers, saved passwords (encrypted for the Windows user), bookmarks, pending deletions, window position | `src/infrastructure/persistence/` |
 | `browser\Partitions\<account id>\` | One account's cookies, storage and cache | Chromium (one session per account) |
 | `backups\application-v<old version>-<timestamp>.db` | Copy of the database made before an upgrade | `openDatabase` |
 | `backups\automatic\application-<timestamp>.db` | Verified copies of the database, newest five: made 60 seconds after a configuration change, when the app closes with a change not yet copied, and once for existing data | `AutomaticCopies` |
@@ -24,7 +24,7 @@ with Electron `safeStorage` (DPAPI, current Windows user); automatic copies cont
 
 ## Database schema
 
-Schema version **2** (migrations `0000_initial`, `0001_saved_logins` — 1.1.0). Source of truth:
+Schema version **3** (migrations `0000_initial`, `0001_saved_logins` — 1.1.0, `0002_bookmarks` — 1.6.0). Source of truth:
 [`src/infrastructure/persistence/schema.ts`](../../src/infrastructure/persistence/schema.ts).
 Booleans are stored as `0`/`1`; times as milliseconds since 1970.
 
@@ -34,6 +34,7 @@ erDiagram
   accounts ||--o{ tabs : "open tabs (cascade)"
   accounts ||--o{ site_permissions : "remembered answers (cascade)"
   accounts ||--o{ saved_logins : "saved passwords (cascade)"
+  bookmarks ||--o{ bookmarks : "folder contents (cascade)"
 ```
 
 | Table | Purpose | Columns | Notes |
@@ -45,6 +46,7 @@ erDiagram
 | `settings` | Application settings | `key` (PK), `value` (JSON) | One row per setting ([below](#settings-keys-and-evolution)) |
 | `site_permissions` | Remembered answers to permission requests | `account_id` → `accounts`, `origin`, `permission`, `allow`, `decided_at`; PK = (`account_id`, `origin`, `permission`) | |
 | `pending_profile_deletions` | Login-data folders of deleted accounts still to be removed from disk | `account_id` (PK), `requested_at` | No foreign key: the account row is already gone |
+| `bookmarks` | Bookmarks and folders shared by all accounts | `id` (PK), `parent_id` → `bookmarks` (null: on the bookmarks bar), `position`, `kind` (`link`, `folder`), `title`, `url` (links), `icon` (small PNG `data:` URL, links), `added_at` | Deleting a folder deletes its contents; read ordered by `position`, `id` within a folder; links without a usable address are not shown |
 | `saved_logins` | Saved website passwords | `id` (PK), `account_id` → `accounts`, `origin` (exact HTTPS origin), `username`, `secret` (base64 of `safeStorage.encryptString`), `created_at`, `updated_at`; UNIQUE (`account_id`, `origin`, `username`) | Unreadable on another computer or Windows user (listed as such); never exported in plain text |
 
 ## Writing and reading
@@ -55,7 +57,10 @@ erDiagram
   groups and accounts that no longer exist are deleted, so remembered permissions survive; tabs
   are rewritten.
 - **Write-through stores** (`stores.ts`): permission answers (the workspace is saved first so the
-  account row exists), pending deletions, and the window position (on close).
+  account row exists), pending deletions, and the window position (on close). `BookmarkStore`
+  (`bookmark-store.ts`) writes each bookmark change — only the rows that differ, folders before
+  their contents — in one transaction and changes its list in memory only after the commit; a
+  bookmark change also triggers an automatic copy of the database.
 - **Tolerant reading** (`loadWorkspace`): unknown colours become `blue`, invalid avatar data becomes
   initials, unknown icons are dropped, unknown notification modes become `all`, and settings pass
   through `normalizeSettings`. Values written by other versions never break loading.
@@ -153,6 +158,8 @@ Rules:
 | `startup` | text | `last-account` | `last-account`, `first-account` |
 | `theme` | text | `dark` | `dark`, `light` |
 | `sidebarWidth` | integer | `248` | 64–420 (clamped) |
+| `savePasswords` | boolean | `true` | |
+| `bookmarksBar` | boolean | `true` | Show the bookmarks bar |
 
 `normalizeSettings` ([`src/core/domain/settings.ts`](../../src/core/domain/settings.ts)) builds valid
 settings from stored **and** imported values: unknown keys are ignored, missing or invalid values
@@ -171,7 +178,8 @@ fall back to the default. Therefore:
 Created by Settings › Backup and restore › Export… and by the safety copy before an import.
 Contains groups, accounts (including avatar pictures as `data:` URLs) and settings, and — only when
 the user includes them — saved passwords encrypted with a file password. Never login sessions,
-cookies, history, open tabs, permission answers or window position. Version **2** (1.1.0) adds the
+cookies, history, open tabs, permission answers or window position. Bookmarks are not part of it
+(Settings › Bookmarks exports them as a bookmarks HTML file). Version **2** (1.1.0) adds the
 optional `passwords` object; version 1 files (1.0.x) still import.
 
 ```json
