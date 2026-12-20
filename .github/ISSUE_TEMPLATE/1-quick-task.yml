@@ -1,6 +1,7 @@
 name: Quick task or bug
 description: The fastest way — a short description is enough. An agent completes the details.
 title: ''
+projects: ['sidexhustle/3']
 body:
   - type: textarea
     id: what

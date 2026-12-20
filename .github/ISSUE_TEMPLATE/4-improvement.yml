@@ -1,6 +1,7 @@
 name: Improvement
 description: Make an existing behaviour better.
 labels: ['type:improvement']
+projects: ['sidexhustle/3']
 body:
   - type: textarea
     id: current

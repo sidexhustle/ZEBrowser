@@ -52,11 +52,10 @@ Copy this list into the pull request and tick it. Commands are for WSL with the 
 
 ### GitHub Project fields from the command line
 
-Project **ZE Browser** of `sidexhustle` (`gh project list --owner sidexhustle` shows its number;
-`gh project field-list <number> --owner sidexhustle --format json` shows the ids).
+Project 3 of `sidexhustle` (`gh project field-list 3 --owner sidexhustle --format json` shows the ids).
 Set a field with `gh project item-edit --project-id <project> --id <item> --field-id <field>
 --single-select-option-id <option>` (or `--text` for OpenSpec Reference); find the item with
-`gh project item-list <number> --owner sidexhustle --format json --limit 500`.
+`gh project item-list 3 --owner sidexhustle --format json --limit 500`.
 
 **A new Released Version** (e.g. `v1.3`) is an option of that single-select field. Add it with the
 GraphQL mutation `updateProjectV2Field(input: { fieldId, singleSelectOptions: [...] })` and pass
