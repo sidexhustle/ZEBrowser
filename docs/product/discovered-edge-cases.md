@@ -73,7 +73,7 @@ with known gaps or without automated evidence; *Open* — not handled yet.
 
 | Edge case | How ZE Browser handles it | Status | Evidence / issue |
 |---|---|---|---|
-| Menus and dialogs would be hidden behind native page views | The page is hidden while a menu, dialog or the settings page is open (the area is blank). | Handled | [decision 0007](../decisions/0007-native-views-above-ui.md); screenshot `desktop-account-menu.png`; improvement [#65] |
+| Menus and dialogs would be hidden behind native page views | The page is hidden while a menu, dialog or the settings page is open (the area is blank). | Handled | [decision 0007](../decisions/0007-native-views-above-ui.md); improvement [#65] |
 | Tooltips would be hidden behind the page | Native Windows tooltips in the desktop app. | Handled | [decision 0007](../decisions/0007-native-views-above-ui.md) |
 | Keyboard shortcuts while a web page has focus | Keys are caught before the page sees them and mapped to the same actions as in the UI. Ctrl+K (find account) is left to websites, which often use it. | Handled | e2e; [#53] |
 | Caption buttons in a frameless window | Windows draws them in the 36 px tab-strip row (`titleBarOverlay`); the UI reserves their width with `env(titlebar-area-width)`; their colours follow the theme. | Handled | [#23] |

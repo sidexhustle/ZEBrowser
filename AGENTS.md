@@ -195,7 +195,7 @@ personal paths, account names or credentials.
 | `npm run verify` | Formatting, lint + boundaries, types, unit, integration, e2e, UI tests (must pass before every commit) |
 | `npm run test` / `test:integration` / `test:e2e` / `test:security` / `test:ui` | Individual suites |
 | `npm run test:performance` | Benchmark with 30 synthetic accounts → `docs/benchmarks/` |
-| `npm run capture:desktop` | Screenshots of the real app → `docs/screenshots/desktop-*.png` |
+| `npm run capture:desktop` | Local screenshots of the real app for review → `docs/screenshots/` (git-ignored, never published) |
 | `npm run package -- --smoke-test` | Portable folder + ZIP/manifest/checksums in `release/verified/`, smoke-tested |
 | `npm run verify:release` | Early data/PowerShell guards, all checks, real portable update tests and package smoke test |
 | `npm run release:verify` | ZIP/manifest/checksum validation; `-- --for-publication` requires clean stable-source artifacts |
@@ -305,7 +305,7 @@ contributors.
 - The wiki is a separate Git repository: `git clone https://github.com/sidexhustle/ZEBrowser.wiki.git`;
   edit `ZE-Browser.md` (keep `Home.md` pointing to it) and push to `master`.
 - Update it in the same piece of work whenever users would notice a change (new feature, changed
-  setting, new release, known problem). Plain language, no code, no personal data, synthetic
-  screenshots only.
+  setting, new release, known problem). Plain language, no code, no personal data and **no
+  images or screenshots** (owner decision 2026-12-20).
 - Keep its *Status and releases* section in sync with GitHub Releases and the project board.
 
