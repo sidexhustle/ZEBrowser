@@ -7,6 +7,8 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-20
+
 ### Added
 - **Pictures and icons from a link** (#107): paste the link of an image to use it as an account
   picture (account form › *Image from link…*) or a bookmark icon (bookmark dialog › *From link…*);
