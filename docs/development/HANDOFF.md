@@ -94,6 +94,9 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 
 - Windows `tar.exe` cannot handle non-ASCII paths; the smoke test extracts to an ASCII folder and renames.
 - Playwright keyboard events bypass `before-input-event`: use `ze.pressInPage` (waits for focus).
+- Intermittent, seen once (2026-12-20, local `verify:release`): `addAccountViaUi` created an account whose
+  address had lost its last character (`/signin?acct=` instead of `…acct=A`); 20 repeats passed. If it
+  recurs, make the helper fill until both fields hold the full text, like `signInToTestSite`.
 - Tab windows in tests: `ze.moveTabToWindow()`, `ze.tabWindow()` (its interface as a Playwright
   page), `ze.viewWindows()`. A closing window's web contents may already be destroyed while
   `BrowserWindow.isDestroyed()` is still false — guard both in `app.evaluate` helpers.
