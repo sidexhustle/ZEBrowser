@@ -7,8 +7,17 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-20
+
+### Added
+- **Duplicate account** (#96): right-click an account in the sidebar → *Duplicate account*. The copy
+  has the same website, group, picture, website icon, *Never sleep*, notification setting and
+  remembered website permissions, is named "… (copy)" with the next free colour, appears directly
+  below the original and opens its home page signed out — sign-in, saved passwords and tabs are
+  never copied.
+
 ### Changed
-- Fewer websites are recognized by name: now Instagram, LinkedIn, eBay and X. Accounts of other
+- Fewer websites are recognized by name (#97): now Instagram, LinkedIn, eBay and X. Accounts of other
   websites show their address and a globe icon; they stay signed in and keep their settings.
 
 ## [1.4.1] — 2026-12-20

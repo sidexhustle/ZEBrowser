@@ -33,6 +33,8 @@ export interface WorkspaceActions {
   goHome: (accountId: AccountId, tabId: TabId) => void
 
   addAccount: (draft: AccountDraft) => void
+  /** A copy directly below the account (its setup; never its login or saved passwords), made active. */
+  duplicateAccount: (accountId: AccountId) => void
   updateAccount: (accountId: AccountId, patch: Partial<AccountDraft>) => void
   deleteAccount: (accountId: AccountId) => void
   moveAccount: (accountId: AccountId, delta: -1 | 1) => void

@@ -1,7 +1,7 @@
 # Development handoff
 
 Concise state for the next agent or developer. Update at every meaningful checkpoint.
-Last update: 2026-12-20, v1.4.1 (fresh repository start).
+Last update: 2026-12-20, v1.5.0 (duplicate account).
 
 ## Where things are
 
@@ -18,7 +18,17 @@ Last update: 2026-12-20, v1.4.1 (fresh repository start).
 
 ## Current phase
 
-**v1.4.1 (current)** — the project moved to a fresh repository, `sidexhustle/ZEBrowser` (#89):
+**v1.5.0 (current)** — *Duplicate account* (#96, OpenSpec `add-account-duplicate`): right-click an
+account → *Duplicate account*. Rules in `src/core/domain/account-copy.ts` (name "… (copy N)" within
+`ACCOUNT_NAME_MAX` = 60, the next colour its group does not use, placed directly below the
+original); `WorkspaceService.duplicateAccount` shares `openNewAccount` with `addAccount`; the
+`account:duplicate` handler saves the workspace, then `PermissionStore.copyAccount` copies the
+remembered answers (allowed and blocked — owner decision). Login session, saved passwords and tabs
+are never copied. Also in 1.5.0: fewer websites recognized by name (#97). Owner decisions of
+2026-12-20: no images or screenshots in the repository, wiki or releases (`docs/screenshots/` is
+git-ignored), and the websites the owner uses are never named in code, tests, docs, issues or releases.
+
+**v1.4.1** — the project moved to a fresh repository, `sidexhustle/ZEBrowser` (#89):
 new history starting at 1.4.1, issues #1–#88 imported as closed records in their original numbers
 (see AGENTS.md § 2), update source `RELEASE_REPOSITORY` = `sidexhustle/ZEBrowser`. Websites recognized by name are Instagram, LinkedIn, eBay and X (shortened again after 1.4.1);
 accounts saved with a site id that is no longer known are re-identified from their address when
@@ -74,7 +84,7 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 ## How to continue
 
 - New owner requests arrive as GitHub Issues (often only a title): triage them (AGENTS.md § 5).
-- Next version: set `package.json` to `1.5.0-dev` on `develop` when the first change lands, add
+- Next version: set `package.json` to `1.6.0-dev` on `develop` when the first change lands, add
   entries under `[Unreleased]` in CHANGELOG, and release it with the **Release checklist** in
   docs/releases/README.md (every change the owner notices is released once merged).
 - Keep `docs/security/dependencies.md` current when dependencies change; repeat a security review
@@ -84,6 +94,9 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 
 - Windows `tar.exe` cannot handle non-ASCII paths; the smoke test extracts to an ASCII folder and renames.
 - Playwright keyboard events bypass `before-input-event`: use `ze.pressInPage` (waits for focus).
+- Intermittent, seen once (2026-12-20, local `verify:release`): `addAccountViaUi` created an account whose
+  address had lost its last character (`/signin?acct=` instead of `…acct=A`); 20 repeats passed. If it
+  recurs, make the helper fill until both fields hold the full text, like `signInToTestSite`.
 - Tab windows in tests: `ze.moveTabToWindow()`, `ze.tabWindow()` (its interface as a Playwright
   page), `ze.viewWindows()`. A closing window's web contents may already be destroyed while
   `BrowserWindow.isDestroyed()` is still false — guard both in `app.evaluate` helpers.

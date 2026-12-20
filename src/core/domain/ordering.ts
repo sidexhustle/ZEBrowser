@@ -25,6 +25,12 @@ export function moveAccountWithinGroup(accounts: readonly Account[], accountId: 
   return next
 }
 
+/** Inserts an account directly after another one (in its group: directly below it); at the end if that one is gone. */
+export function insertAccountAfter(accounts: readonly Account[], afterId: AccountId, account: Account): Account[] {
+  const index = accounts.findIndex((item) => item.id === afterId)
+  return index < 0 ? [...accounts, account] : [...accounts.slice(0, index + 1), account, ...accounts.slice(index + 1)]
+}
+
 /** Moves an account to another group, placing it last in that group. */
 export function moveAccountToGroup(accounts: readonly Account[], accountId: AccountId, groupId: GroupId): Account[] {
   const account = accounts.find((item) => item.id === accountId)

@@ -49,6 +49,20 @@ export class PermissionStore {
     this.decisions.set(key(decision.accountId, decision.origin, decision.permission), decision)
   }
 
+  /**
+   * Gives a duplicated account the remembered answers (allowed and blocked) of its original, in one
+   * transaction; the cache changes only after it succeeded. The copy must already be saved.
+   */
+  copyAccount(fromAccountId: string, toAccountId: string, now = Date.now()): number {
+    const copies = this.list()
+      .filter((decision) => decision.accountId === fromAccountId)
+      .map((decision) => ({ ...decision, accountId: toAccountId }))
+    if (copies.length === 0) return 0
+    this.db.transaction([this.db.orm.insert(sitePermissions).values(copies.map((decision) => ({ ...decision, decidedAt: now })))])
+    for (const decision of copies) this.decisions.set(key(decision.accountId, decision.origin, decision.permission), decision)
+    return copies.length
+  }
+
   revoke(accountId: string, origin: string, permission: string): void {
     this.db.transaction([
       this.db.orm

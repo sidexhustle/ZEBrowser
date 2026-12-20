@@ -104,6 +104,37 @@ describe('application database', () => {
     expect((await PermissionStore.load(db)).list()).toEqual([])
   })
 
+  it('copies the remembered answers of a duplicated account, allowed and blocked, separately from the original’s', async () => {
+    const db = await open()
+    const repository = new SqliteWorkspaceRepository(db)
+    repository.save(record())
+    const permissions = await PermissionStore.load(db)
+    permissions.remember({ accountId: 'a1', origin: 'https://linkedin.com', permission: 'notifications', allow: true })
+    permissions.remember({ accountId: 'a1', origin: 'https://linkedin.com', permission: 'media:video', allow: false })
+    permissions.remember({ accountId: 'a2', origin: 'https://www.instagram.com', permission: 'notifications', allow: true })
+
+    // The answers reference the copy, so it must be saved first; otherwise nothing changes.
+    expect(() => permissions.copyAccount('a1', 'a1-copy')).toThrow()
+    expect(permissions.list().filter((decision) => decision.accountId === 'a1-copy')).toEqual([])
+
+    const [first, second] = record().accounts
+    repository.save(record({ accounts: [first, { ...first, id: 'a1-copy', name: 'Personal (copy)' }, second] }))
+    expect(permissions.copyAccount('a1', 'a1-copy')).toBe(2)
+    expect(permissions.get('a1-copy', 'https://linkedin.com', 'notifications')).toBe(true)
+
+    const reloaded = await PermissionStore.load(db)
+    expect(reloaded.get('a1-copy', 'https://linkedin.com', 'notifications')).toBe(true)
+    expect(reloaded.get('a1-copy', 'https://linkedin.com', 'media:video')).toBe(false)
+    expect(reloaded.get('a1-copy', 'https://www.instagram.com', 'notifications')).toBeUndefined()
+    // Afterwards each account's answers are its own.
+    reloaded.revoke('a1-copy', 'https://linkedin.com', 'notifications')
+    const after = await PermissionStore.load(db)
+    expect(after.get('a1-copy', 'https://linkedin.com', 'notifications')).toBeUndefined()
+    expect(after.get('a1', 'https://linkedin.com', 'notifications')).toBe(true)
+    expect(after.list()).toHaveLength(4)
+    expect(after.copyAccount('a2-without-answers', 'a1-copy')).toBe(0)
+  })
+
   it('records pending login-data deletions and machine-specific values', async () => {
     const db = await open()
     const pending = new PendingDeletions(db)

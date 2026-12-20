@@ -1,5 +1,6 @@
 import { closeSync, existsSync, openSync, readdirSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
+import type { ZeBridge } from '@core/ipc/contract'
 import { expect, test } from './fixtures'
 
 /**
@@ -160,6 +161,78 @@ test('clearing one account’s website data: the cache keeps the login, everythi
   expect(await ze.identity(await ze.page('acct=A'))).toEqual(['-', '-', '-'])
   await ze.selectAccount('Account B')
   expect(await ze.identity(await ze.page('acct=B'))).toEqual(['Bob', 'Bob', 'Bob'])
+})
+
+test('duplicating an account copies its setup and remembered permissions, never its login or saved passwords', async ({ ze, site }) => {
+  await ze.addAccount('Shop', '/signin?acct=A')
+  const original = await ze.page('/signin?acct=A')
+  await original.locator('#username').fill('alice')
+  await original.locator('#password').fill('password A')
+  await original.locator('#submit').click()
+  await original.waitForURL(/\/account/u)
+  const bar = ze.ui.getByTestId('prompt-bar')
+  await expect(bar).toContainText('Save the password for alice')
+  await bar.getByRole('button', { name: 'Save password' }).click()
+  await expect(bar).toHaveCount(0)
+  await original.goto(site.url('/notify?acct=A'))
+  await original.locator('#ask').click()
+  await ze.ui.getByTestId('prompt-allow').click()
+  await expect(original.locator('#result')).toHaveText('granted')
+  const originalId = (await ze.accountRow('Shop').getAttribute('data-account-id'))!
+  const originalRow = ze.ui.locator(`[data-account-id="${originalId}"]`)
+  await originalRow.click({ button: 'right' })
+  await ze.ui.getByRole('menuitemcheckbox', { name: 'Never sleep' }).click()
+
+  await originalRow.click({ button: 'right' })
+  await ze.ui.getByRole('menuitem', { name: 'Duplicate account' }).click()
+  const copyRow = ze.accountRow('Shop (copy)')
+  await expect(copyRow).toHaveAttribute('aria-current', 'page')
+  const copyId = (await copyRow.getAttribute('data-account-id'))!
+  const rowOrder = () =>
+    ze.ui
+      .getByTestId('account-list')
+      .locator('button[data-account-id]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-account-id')))
+  expect(await rowOrder()).toEqual([originalId, copyId])
+
+  // A new session at the home page: no saved password, signed out.
+  const copy = await ze.page('/signin?acct=A')
+  await ze.ui.getByTestId('login-button').click()
+  await expect(ze.ui.getByRole('menuitem', { name: 'No saved password for this account' })).toBeVisible()
+  await ze.ui.keyboard.press('Escape')
+  await copy.goto(site.url('/account?acct=A'))
+  expect(await ze.identity(copy)).toEqual(['-', '-', '-'])
+  // The remembered answer applies without asking.
+  await copy.goto(site.url('/notify?acct=A'))
+  await copy.locator('#ask').click()
+  await expect(copy.locator('#result')).toHaveText('granted')
+  await expect(bar).toBeHidden()
+
+  const state = await ze.ui.evaluate(() => (window as typeof window & { ze: ZeBridge }).ze.invoke('state:get', {}))
+  const source = state.config!.accounts.find((account) => account.id === originalId)!
+  const duplicate = state.config!.accounts.find((account) => account.id === copyId)!
+  expect(duplicate).toEqual({ ...source, id: copyId, name: 'Shop (copy)', color: duplicate.color })
+  expect(duplicate.color).not.toBe(source.color)
+  expect(duplicate.neverSleep).toBe(true)
+  const answers = (accountId: string) =>
+    state.permissions
+      .filter((answer) => answer.accountId === accountId)
+      .map(({ origin, permission, allow }) => ({ origin, permission, allow }))
+  expect(answers(copyId)).toEqual([{ origin: site.origin, permission: 'notifications', allow: true }])
+  expect(answers(originalId)).toEqual(answers(copyId))
+  expect(state.logins.map((login) => login.accountId)).toEqual([originalId])
+
+  // The original is still signed in.
+  await originalRow.click()
+  await original.goto(site.url('/account?acct=A'))
+  await expect(original.locator('#cookie-user')).toHaveText('alice')
+
+  await ze.restart()
+  await expect(ze.accountRow('Shop (copy)')).toBeVisible()
+  expect(await rowOrder()).toEqual([originalId, copyId])
+  const restored = await ze.ui.evaluate(() => (window as typeof window & { ze: ZeBridge }).ze.invoke('state:get', {}))
+  expect(restored.config!.accounts.find((account) => account.id === copyId)).toEqual(duplicate)
+  expect(restored.permissions.filter((answer) => answer.accountId === copyId)).toHaveLength(1)
 })
 
 test('tabs: open, switch, close and reopen; address bar navigation and errors', async ({ ze, site }) => {

@@ -84,6 +84,8 @@ export const commandSchemas = {
 
   'account:select': z.object({ accountId: id }),
   'account:add': z.object({ draft: accountDraftSchema }),
+  /** A copy directly below the account: its setup and remembered website permissions, never its login or saved passwords. */
+  'account:duplicate': z.object({ accountId: id }),
   'account:update': z.object({ accountId: id, patch: accountDraftSchema.partial() }),
   'account:delete': z.object({ accountId: id }),
   'account:move': z.object({ accountId: id, delta }),
@@ -220,6 +222,7 @@ export type ImportChoice =
 interface CommandResults {
   'state:get': AppState
   'account:add': { accountId: string }
+  'account:duplicate': { accountId: string }
   'group:add': { groupId: string }
   'backup:export': { status: 'saved' | 'cancelled'; fileName?: string; passwords?: number; unreadablePasswords?: number }
   'backup:chooseImport': ImportChoice

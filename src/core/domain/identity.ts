@@ -47,11 +47,11 @@ export function avatarText(account: Account, siblings: readonly Account[]): stri
 }
 
 /**
- * Splits a name so that a short distinguishing suffix ("… 2", "… QA") stays visible
+ * Splits a name so that a short distinguishing suffix ("… 2", "… QA", "… (copy)") stays visible
  * when the rest is truncated: "Shop Crème Brûlée 2" → head "Shop Crème Brûlée", tail " 2".
  */
 export function splitNameForTruncation(name: string): { head: string; tail: string } {
-  const match = name.normalize('NFC').match(/^(.*\S)(\s+(?:\p{N}{1,4}|[\p{L}\p{M}\p{N}]{1,3}))$/u)
+  const match = name.normalize('NFC').match(/^(.*\S)(\s+(?:\p{N}{1,4}|[\p{L}\p{M}\p{N}]{1,3}|\(copy(?:\s+\p{N}{1,4})?\)))$/iu)
   if (match && match[1].length > 6) return { head: match[1], tail: match[2] }
   return { head: name, tail: '' }
 }

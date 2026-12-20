@@ -189,6 +189,51 @@ describe('WorkspaceService', () => {
     expect(() => service.addAccount({ ...config.accounts[0], homeUrl: 'not a url' })).toThrow(WorkspaceError)
   })
 
+  it('duplicates an account directly below it: same website and options, own name and colour, a new session', () => {
+    const { service, engine, saved, session } = setup({
+      accounts: [
+        account('a1', 'g1', 'Alpha', {
+          avatar: { kind: 'initials', text: 'AL' },
+          icon: 'mail',
+          neverSleep: true,
+          notifications: 'badge-only',
+        }),
+        account('a2', 'g1', 'Beta', { color: 'indigo' }),
+        account('a3', 'g1', 'Gamma', { color: 'violet' }),
+      ],
+      tabs: { a1: { tabs: [{ id: 't1', url: 'https://example.com/a1/inbox', title: 'Inbox' }], activeTabId: 't1' } },
+    })
+    service.start()
+    const original = service.getConfig().accounts[0]
+    const id = service.duplicateAccount('a1')
+
+    const accounts = service.getConfig().accounts
+    expect(accounts.map((item) => item.id)).toEqual(['a1', id, 'a2', 'a3'])
+    // Blue, indigo and violet are taken in the group: the next free colour after blue is pink.
+    expect(accounts[1]).toEqual({ ...original, id, name: 'Alpha (copy)', color: 'pink' })
+    expect(accounts[0]).toEqual(original)
+    // A new session with only the home page, active and loaded; the sleeping original is not woken.
+    expect(session(id).tabs.map((tab) => tab.url)).toEqual(['https://example.com/a1'])
+    expect(service.getRuntime().activeAccountId).toBe(id)
+    expect(engine.created.at(-1)).toMatchObject({ accountId: id, tab: { url: 'https://example.com/a1' } })
+    expect(engine.created.some((item) => item.accountId === 'a1')).toBe(false)
+    expect(session('a1')).toMatchObject({ sleeping: true, activeTabId: 't1' })
+    service.saveIfDirty()
+    expect(saved.at(-1)?.accounts.map((item) => item.id)).toEqual(['a1', id, 'a2', 'a3'])
+
+    // Duplicating again: the next free name and colour, again directly below the original.
+    const second = service.duplicateAccount('a1')
+    expect(service.getConfig().accounts.map((item) => [item.name, item.color])).toEqual([
+      ['Alpha', 'blue'],
+      ['Alpha (copy 2)', 'slate'],
+      ['Alpha (copy)', 'pink'],
+      ['Beta', 'indigo'],
+      ['Gamma', 'violet'],
+    ])
+    expect(service.getRuntime().activeAccountId).toBe(second)
+    expect(() => service.duplicateAccount('missing')).toThrow(WorkspaceError)
+  })
+
   it('clears one account’s website data: the cache keeps pages, signing out reloads only its open pages', async () => {
     const { service, engine, session } = setup()
     service.start()

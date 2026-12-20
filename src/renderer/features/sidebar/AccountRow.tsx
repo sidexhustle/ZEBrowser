@@ -1,4 +1,4 @@
-import { BellOff, Eraser, FolderInput, Moon, Pencil, Trash2 } from 'lucide-react'
+import { BellOff, Copy, Eraser, FolderInput, Moon, Pencil, Trash2 } from 'lucide-react'
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
@@ -106,12 +106,15 @@ function AccountMenu({
   hasUnread: boolean
 }) {
   const groups = useWorkspace((state) => state.groups)
-  const { sleepAccount, markRead, updateAccount, moveAccountToGroup } = useWorkspace.getState()
+  const { sleepAccount, markRead, updateAccount, moveAccountToGroup, duplicateAccount } = useWorkspace.getState()
   const { setAccountDialog, setDeleteAccount, setClearDataAccount } = useUi.getState()
   return (
     <ContextMenuContent className="w-56">
       <ContextMenuItem onSelect={() => setAccountDialog({ mode: 'edit', accountId: account.id })}>
         <Pencil /> Edit account…
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => duplicateAccount(account.id)}>
+        <Copy /> Duplicate account
       </ContextMenuItem>
       <ContextMenuItem disabled={!hasUnread} onSelect={() => markRead(account.id)}>
         Mark as read

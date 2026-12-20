@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { accountCopy, copyName, nextFreeColor } from '@core/domain/account-copy'
 import { createBackup, parseBackup } from '@core/domain/backup'
+import { splitNameForTruncation } from '@core/domain/identity'
+import { insertAccountAfter } from '@core/domain/ordering'
 import { normalizeSettings } from '@core/domain/settings'
 import { currentSiteId, detectSiteId, getSite } from '@core/domain/sites'
-import { DEFAULT_SETTINGS, type WorkspaceConfig } from '@core/domain/types'
+import { ACCOUNT_COLORS, ACCOUNT_NAME_MAX, DEFAULT_SETTINGS, type Account, type WorkspaceConfig } from '@core/domain/types'
 import {
   defaultTabWindowBounds,
   isTitleRowReachable,
@@ -167,5 +170,67 @@ describe('known websites', () => {
     expect(getSite(currentSiteId('oldsite', 'https://forum.example/t/1'))).toMatchObject({ name: 'forum.example', icon: 'globe' })
     expect(currentSiteId('constructor', 'https://forum.example/')).toBe('custom:forum.example')
     expect(getSite('constructor')).toMatchObject({ name: 'constructor', icon: 'globe' })
+  })
+})
+
+describe('duplicating an account', () => {
+  it('names a copy after the original with the first free number, ignoring case', () => {
+    expect(copyName('Shop', ['Shop'])).toBe('Shop (copy)')
+    expect(copyName('  Shop ', ['Shop', 'shop (COPY)'])).toBe('Shop (copy 2)')
+    // A copy of a copy continues the numbering instead of becoming "Shop (copy) (copy)".
+    expect(copyName('Shop (copy)', ['Shop', 'Shop (copy)'])).toBe('Shop (copy 2)')
+    expect(copyName('Shop (Copy 2)', ['Shop', 'Shop (copy)', 'Shop (copy 2)'])).toBe('Shop (copy 3)')
+    expect(copyName('(copy)', ['(copy)'])).toBe('(copy) (copy)')
+  })
+
+  it('keeps the name of a copy within the account form’s limit without cutting a character in half', () => {
+    const longest = 'n'.repeat(ACCOUNT_NAME_MAX)
+    expect(copyName(longest, [longest])).toBe(`${'n'.repeat(ACCOUNT_NAME_MAX - 7)} (copy)`)
+    expect(copyName(longest, [longest, `${'n'.repeat(ACCOUNT_NAME_MAX - 7)} (copy)`])).toBe(`${'n'.repeat(ACCOUNT_NAME_MAX - 9)} (copy 2)`)
+    // An emoji takes two units: it is kept whole or left out, never split.
+    expect(copyName(`${'a'.repeat(51)}😀😀`, [])).toBe(`${'a'.repeat(51)}😀 (copy)`)
+    expect(copyName(`${'a'.repeat(52)}😀`, [])).toBe(`${'a'.repeat(52)} (copy)`)
+    for (const name of [longest, `${'a'.repeat(51)}😀😀`, `${'a'.repeat(52)}😀`]) {
+      expect(copyName(name, []).length).toBeLessThanOrEqual(ACCOUNT_NAME_MAX)
+    }
+  })
+
+  it('gives a copy the next colour its group does not use, never the original’s', () => {
+    expect(nextFreeColor('blue', ['blue', 'indigo'])).toBe('violet')
+    expect(nextFreeColor('slate', ['slate'])).toBe('red')
+    expect(nextFreeColor('blue', [...ACCOUNT_COLORS])).toBe('indigo')
+  })
+
+  it('copies everything but id, name and colour, and goes directly below the original', () => {
+    const original: Account = {
+      id: 'a1',
+      groupId: 'g1',
+      siteId: 'linkedin',
+      name: 'Personal',
+      homeUrl: 'https://linkedin.com/',
+      color: 'blue',
+      avatar: { kind: 'image', src: 'data:image/png;base64,iVBORw0KGgo=' },
+      icon: 'mail',
+      neverSleep: true,
+      notifications: 'badge-only',
+    }
+    const accounts: Account[] = [
+      original,
+      { ...original, id: 'a2', groupId: 'g2', name: 'Other', color: 'indigo' },
+      { ...original, id: 'a3', name: 'Third', color: 'violet' },
+    ]
+    const copy = accountCopy(original, accounts, 'a4')
+    // Indigo is used only in another group, so it is free in this one.
+    expect(copy).toEqual({ ...original, id: 'a4', name: 'Personal (copy)', color: 'indigo' })
+    expect(copy.avatar).not.toBe(original.avatar)
+    expect(insertAccountAfter(accounts, 'a1', copy).map((account) => account.id)).toEqual(['a1', 'a4', 'a2', 'a3'])
+    expect(insertAccountAfter(accounts, 'gone', copy).map((account) => account.id)).toEqual(['a1', 'a2', 'a3', 'a4'])
+  })
+
+  it('keeps "(copy)" visible when the sidebar shortens a long name', () => {
+    expect(splitNameForTruncation('Business Page Marketing (copy)')).toEqual({ head: 'Business Page Marketing', tail: ' (copy)' })
+    expect(splitNameForTruncation('Business Page Marketing (copy 12)')).toEqual({ head: 'Business Page Marketing', tail: ' (copy 12)' })
+    expect(splitNameForTruncation('Shop Crème Brûlée 2')).toEqual({ head: 'Shop Crème Brûlée', tail: ' 2' })
+    expect(splitNameForTruncation('Marketing (copies)')).toEqual({ head: 'Marketing (copies)', tail: '' })
   })
 })

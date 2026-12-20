@@ -554,6 +554,19 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'state:get': (_input, { sender }) => statePublisher.full(sender),
     'account:select': ({ accountId }) => service.selectAccount(accountId),
     'account:add': ({ draft }) => ({ accountId: service.addAccount(draft) }),
+    'account:duplicate': ({ accountId }) => {
+      const copyId = service.duplicateAccount(accountId)
+      // The copied answers reference the saved copy. Both run before any page of the copy can ask.
+      service.saveIfDirty()
+      try {
+        permissionStore.copyAccount(accountId, copyId)
+      } catch (error) {
+        log.error('the remembered website permissions could not be copied to the duplicated account', error)
+        throw new WorkspaceError('The account was duplicated, but its website permissions could not be copied: websites will ask again.')
+      }
+      changed()
+      return { accountId: copyId }
+    },
     'account:update': ({ accountId, patch }) => service.updateAccount(accountId, patch),
     'account:delete': ({ accountId }) => service.deleteAccount(accountId),
     'account:move': ({ accountId, delta }) => service.moveAccount(accountId, delta),
