@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "allowArbitraryExtensions": true,
+    "paths": {
+      "@/*": ["./src/renderer/*"],
+      "@core/*": ["./src/core/*"]
+    }
+  },
+  "include": ["src/renderer", "src/core"]
+}

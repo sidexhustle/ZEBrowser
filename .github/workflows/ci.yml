@@ -1,0 +1,57 @@
+# Continuous integration on a free GitHub-hosted Windows runner (public repository).
+# Runs every automated check, including the real Electron app and the portable package.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Download the Electron runtime
+        run: node node_modules/electron/install.js
+      - name: Formatting
+        run: npx prettier --check .
+      - name: Portable target ownership
+        run: node scripts/check-package-target.mjs
+      - name: PowerShell syntax
+        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/check-powershell.ps1
+      - name: Lint and architecture boundaries
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm run test
+      - name: Integration tests
+        run: npm run test:integration
+      - name: End-to-end tests (desktop app)
+        run: npm run test:e2e
+      - name: UI tests (mock mode, Microsoft Edge)
+        run: npm run test:ui
+      - name: Portable package and smoke test
+        run: npm run package -- --smoke-test
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results
+          retention-days: 7

@@ -1,0 +1,11 @@
+name: Quick task or bug
+description: The fastest way — a short description is enough. An agent completes the details.
+title: ''
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you need?
+      description: One or two sentences. Screenshots can be pasted here.
+    validations:
+      required: true

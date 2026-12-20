@@ -1,0 +1,22 @@
+{
+  "format": "ze-browser-config",
+  "version": 1,
+  "exportedAt": "2026-12-18T10:00:00.000Z",
+  "config": {
+    "groups": [{ "id": "g-social", "name": "Social", "collapsed": false }],
+    "accounts": [
+      {
+        "id": "acc-personal",
+        "groupId": "g-social",
+        "siteId": "facebook",
+        "name": "Personal",
+        "homeUrl": "https://facebook.com/",
+        "color": "blue",
+        "avatar": { "kind": "initials", "text": "P" },
+        "neverSleep": false,
+        "notifications": "all"
+      }
+    ],
+    "settings": { "adblock": true, "sleepAfterMinutes": 30, "notifications": true, "badgeStyle": "count", "startup": "last-account" }
+  }
+}

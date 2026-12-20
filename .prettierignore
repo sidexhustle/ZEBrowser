@@ -1,0 +1,11 @@
+node_modules
+out
+dist
+release
+.local
+test-results
+playwright-report
+package-lock.json
+src/infrastructure/persistence/migrations/meta
+openspec
+*.md

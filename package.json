@@ -1,0 +1,90 @@
+{
+  "name": "ze-browser",
+  "productName": "ZE Browser",
+  "version": "1.4.1",
+  "description": "Portable Windows browser for many independent website accounts with one-click switching.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "electron-vite dev",
+    "dev:ui": "vite --config vite.mock.config.ts",
+    "build": "tsc -b && electron-vite build",
+    "typecheck": "tsc -b",
+    "lint": "eslint . && depcruise src --config .dependency-cruiser.cjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "electron-vite build && playwright test -c playwright.e2e.config.ts",
+    "test:security": "vitest run --project unit tests/unit/security.test.ts tests/unit/security-rules.test.ts && electron-vite build && playwright test -c playwright.e2e.config.ts tests/security",
+    "test:performance": "electron-vite build && node scripts/benchmark.ts",
+    "test:ui": "playwright test -c playwright.ui.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "verify": "node scripts/verify.mjs",
+    "verify:release": "node scripts/verify.mjs --release",
+    "package": "node scripts/package.mjs",
+    "release:verify": "node scripts/verify-release.mjs",
+    "release:check-live": "electron-vite build && playwright test -c playwright.live.config.ts",
+    "capture:screens": "playwright test -c playwright.capture.config.ts",
+    "capture:desktop": "electron-vite build && playwright test -c playwright.visual.config.ts"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@eslint/js": "^10.0.1",
+    "@ghostery/adblocker": "^2.20.3",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "dependency-cruiser": "^18.9.1",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-context-menu": "^5.1.0",
+    "electron-log": "^5.4.4",
+    "electron-vite": "^6.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "lucide-react": "^1.94.0",
+    "prettier": "^3.10.3",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "electron-winstaller": false
+  },
+  "overrides": {
+    "tar": "^8.1.10",
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "minimatch": "^11.0.18"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
+  }
+}

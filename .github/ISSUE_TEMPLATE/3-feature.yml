@@ -1,0 +1,15 @@
+name: Feature request
+description: A new capability.
+labels: ['type:feature']
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What should the app do?
+      description: Describe the need in your own words. An agent will add the user story and acceptance criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful? (optional)

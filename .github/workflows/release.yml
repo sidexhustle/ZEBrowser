@@ -1,0 +1,59 @@
+# Builds a release on a clean GitHub-hosted Windows runner when a version tag (vX.Y.Z) is pushed:
+# full release verification, publication checks of the artifacts, then a DRAFT GitHub Release with
+# the ZIP, manifest and SHA256SUMS. Publishing the draft is a separate, deliberate step
+# (docs/releases/README.md).
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Tag matches package.json
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne '${{ github.ref_name }}') { throw "Tag ${{ github.ref_name }} does not match package.json version $version." }
+          if (-not (Test-Path "docs/releases/notes/v$version.md")) { throw "Release notes docs/releases/notes/v$version.md are missing." }
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Download the Electron runtime
+        run: node node_modules/electron/install.js
+      - name: Full release verification (all tests, package, smoke test)
+        run: npm run verify:release
+      - name: Verify artifacts for publication (stable version, clean tagged source)
+        run: npm run release:verify -- --for-publication
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $zip = "release/verified/ZE-Browser-$version-portable-win-x64.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          $run = '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          $notes = (Get-Content "docs/releases/notes/v$version.md" -Raw).Replace('__ZIP_SHA__', $hash).Replace('__COMMIT__', '${{ github.sha }}').Replace('__RUN_URL__', $run)
+          $file = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -LiteralPath $file -Value $notes -Encoding utf8NoBOM
+          gh release create '${{ github.ref_name }}' $zip "release/verified/ZE-Browser-$version-release.json" release/verified/SHA256SUMS --draft --verify-tag --title "ZE Browser $version" --notes-file $file
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-test-results
+          path: test-results
+          retention-days: 7

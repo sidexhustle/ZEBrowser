@@ -1,0 +1,36 @@
+# Windows build of the desktop app (`npm run package`). Produces dist/win-unpacked, which
+# scripts/package.mjs turns into the portable folder and ZIP. Unsigned (owner decision).
+appId: io.github.sidexhustle.zebrowser
+productName: ZE Browser
+executableName: ZE Browser
+copyright: ZE Browser contributors
+directories:
+  output: dist
+  buildResources: resources
+# Everything is bundled by electron-vite: no node_modules in the package.
+files:
+  - out/**/*
+  - package.json
+asar: true
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+win:
+  target:
+    - target: dir
+      arch: [x64]
+  icon: resources/icon.ico
+# The app icon as a file: the portable app places it next to Start.bat (for the user's shortcuts).
+extraResources:
+  - from: resources/icon.ico
+    to: ZE Browser.ico
+# Hardening of the Electron binary (https://www.electronjs.org/docs/latest/tutorial/fuses).
+# Note: logins are encrypted with the Windows user's key, so a copied data folder keeps
+# accounts and settings but websites may ask to sign in again on another PC or user.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false

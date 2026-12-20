@@ -1,0 +1,112 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tokens.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Map design tokens to Tailwind utilities (bg-sidebar, text-fg-muted, border-line, …). */
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: 14px;
+  --text-label: var(--fs-label);
+  --text-label--line-height: 16px;
+  --text-ui: var(--fs-ui);
+  --text-ui--line-height: 18px;
+  --text-title: var(--fs-title);
+  --text-title--line-height: 20px;
+  --text-heading: var(--fs-heading);
+  --text-heading--line-height: 22px;
+
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --color-chrome: var(--chrome);
+  --color-sidebar: var(--sidebar);
+  --color-toolbar: var(--toolbar);
+  --color-canvas: var(--canvas);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-pressed: var(--pressed);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-unread: var(--unread);
+  --color-unread-fg: var(--unread-fg);
+  --color-audio: var(--audio);
+  --color-sleep: var(--sleep);
+  --color-mock: var(--mock);
+  --color-mock-fg: var(--mock-fg);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --ease-standard: var(--ease-standard);
+}
+
+@layer base {
+  * {
+    @apply border-line;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-chrome font-sans text-ui text-fg antialiased;
+    margin: 0;
+    overflow: hidden;
+    /* Desktop application: chrome text is not selectable; inputs and content opt in. */
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [data-selectable] {
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
+
+/* Desktop app: the tab strip row doubles as the window title bar (drag to move the window). */
+@utility app-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

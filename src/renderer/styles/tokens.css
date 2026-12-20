@@ -1,0 +1,148 @@
+/*
+ * ZE Browser design tokens — the single source of truth for colours, typography,
+ * dimensions, radii, motion and interaction states.
+ *
+ * - Light values live in :root, dark values in .dark (dark is the default theme).
+ * - Components never use raw colour values; they use the Tailwind utilities mapped
+ *   in index.css (@theme inline), e.g. bg-sidebar, text-fg-muted, border-line.
+ * - Layout options may override density tokens through [data-layout="…"].
+ */
+
+:root {
+  /* Typography — native Windows UI font, no web fonts. */
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-code: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --fs-caption: 11px;
+  --fs-label: 12px;
+  --fs-ui: 13px;
+  --fs-title: 14px;
+  --fs-heading: 16px;
+
+  /* Radii */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius: 6px; /* shadcn base radius */
+
+  /* Dimensions (density-dependent) */
+  --titlebar-h: 36px;
+  --toolbar-h: 40px;
+  --tab-h: 30px;
+  --tab-min-w: 112px;
+  --tab-max-w: 220px;
+  --sidebar-w: 240px;
+  --sidebar-min-w: 56px;
+  --sidebar-max-w: 420px;
+  --row-h: 36px;
+  --avatar: 24px;
+  /* Space reserved for the native Windows caption buttons (prototype assumption). */
+  --caption-w: 138px;
+
+  /* Motion */
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Account palette — identical in both themes; all pass 4.5:1 with white initials. */
+  --acc-red: oklch(0.55 0.19 25);
+  --acc-orange: oklch(0.55 0.15 50);
+  --acc-amber: oklch(0.55 0.11 80);
+  --acc-lime: oklch(0.55 0.13 128);
+  --acc-green: oklch(0.55 0.13 152);
+  --acc-teal: oklch(0.55 0.09 188);
+  --acc-cyan: oklch(0.55 0.1 220);
+  --acc-blue: oklch(0.55 0.17 258);
+  --acc-indigo: oklch(0.55 0.18 282);
+  --acc-violet: oklch(0.55 0.19 308);
+  --acc-pink: oklch(0.55 0.19 352);
+  --acc-slate: oklch(0.55 0.03 265);
+
+  /* ---- Light theme ---- */
+  --chrome: oklch(0.925 0.005 265);
+  --sidebar: oklch(0.945 0.004 265);
+  --toolbar: oklch(0.985 0.002 265);
+  --canvas: oklch(0.965 0.003 265);
+  --raised: oklch(1 0 0);
+  --hover: oklch(0 0 0 / 0.05);
+  --selected: oklch(0 0 0 / 0.085);
+  --pressed: oklch(0 0 0 / 0.12);
+  --fg: oklch(0.21 0.01 265);
+  --fg-muted: oklch(0.44 0.012 265);
+  --fg-subtle: oklch(0.53 0.012 265);
+  --line: oklch(0 0 0 / 0.1);
+  --line-strong: oklch(0 0 0 / 0.17);
+  --unread: oklch(0.56 0.21 25);
+  --unread-fg: oklch(1 0 0);
+  --audio: oklch(0.52 0.12 165);
+  --sleep: oklch(0.5 0.07 280);
+  --mock: oklch(0.88 0.12 88);
+  --mock-fg: oklch(0.32 0.06 70);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.08), 0 4px 16px oklch(0 0 0 / 0.06);
+  /* How strongly the active account colour tints the window frame (layouts that use it). */
+  --tint-strength: 10%;
+
+  /* shadcn/ui semantic tokens (used by components in src/components/ui) */
+  --background: var(--raised);
+  --foreground: var(--fg);
+  --card: var(--raised);
+  --card-foreground: var(--fg);
+  --popover: var(--raised);
+  --popover-foreground: var(--fg);
+  --primary: oklch(0.53 0.18 258);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.93 0.004 265);
+  --secondary-foreground: var(--fg);
+  --muted: oklch(0.94 0.004 265);
+  --muted-foreground: var(--fg-muted);
+  --accent: oklch(0.93 0.004 265);
+  --accent-foreground: var(--fg);
+  --destructive: oklch(0.55 0.21 25);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: oklch(0.53 0.18 258);
+}
+
+.dark {
+  --chrome: oklch(0.165 0.005 265);
+  --sidebar: oklch(0.185 0.005 265);
+  --toolbar: oklch(0.225 0.006 265);
+  --canvas: oklch(0.2 0.005 265);
+  --raised: oklch(0.25 0.006 265);
+  --hover: oklch(1 0 0 / 0.06);
+  --selected: oklch(1 0 0 / 0.105);
+  --pressed: oklch(1 0 0 / 0.14);
+  --fg: oklch(0.94 0.004 265);
+  --fg-muted: oklch(0.75 0.01 265);
+  --fg-subtle: oklch(0.63 0.012 265);
+  --line: oklch(1 0 0 / 0.08);
+  --line-strong: oklch(1 0 0 / 0.15);
+  --unread: oklch(0.59 0.2 25);
+  --unread-fg: oklch(1 0 0);
+  --audio: oklch(0.78 0.13 165);
+  --sleep: oklch(0.74 0.06 280);
+  --mock: oklch(0.8 0.13 82);
+  --mock-fg: oklch(0.24 0.05 70);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.4), 0 6px 24px oklch(0 0 0 / 0.3);
+  --tint-strength: 14%;
+
+  --background: var(--raised);
+  --foreground: var(--fg);
+  --card: var(--raised);
+  --card-foreground: var(--fg);
+  --popover: oklch(0.27 0.006 265);
+  --popover-foreground: var(--fg);
+  --primary: oklch(0.6 0.16 258);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.3 0.006 265);
+  --secondary-foreground: var(--fg);
+  --muted: oklch(0.3 0.006 265);
+  --muted-foreground: var(--fg-muted);
+  --accent: oklch(0.32 0.006 265);
+  --accent-foreground: var(--fg);
+  --destructive: oklch(0.65 0.2 25);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: oklch(0.72 0.13 258);
+}

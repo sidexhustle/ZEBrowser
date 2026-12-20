@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  ZE Browser: portable Windows multi-account browser (Electron, React, TypeScript).
+  Product-wide rules: REQUIREMENTS.md (mandatory). Decisions: PRODUCT.md, ARCHITECTURE.md.
+  Every change links its GitHub Issue numbers (repository sidexhustle/ZEBrowser).
+  No telemetry, no cloud, no credential handling; adblock is global only; no mute/volume.
+  Tests never use real website accounts.
+
+rules:
+  proposal:
+    - Link the GitHub Issues the change implements
+    - State what is out of scope
+  tasks:
+    - Include tests and documentation updates as tasks
+githubCopilot:
+  cloudAgent: false
+skillsScope: project
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

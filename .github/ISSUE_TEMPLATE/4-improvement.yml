@@ -1,0 +1,14 @@
+name: Improvement
+description: Make an existing behaviour better.
+labels: ['type:improvement']
+body:
+  - type: textarea
+    id: current
+    attributes:
+      label: What should be improved?
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: How should it be instead? (optional)
