@@ -23,8 +23,8 @@ record: [0010](../decisions/0010-test-strategy.md).
 | End-to-end | The built desktop app (`out/`) with a disposable data folder: isolated persistent logins, one-click switching without reload, lazy loading, popups, new tabs and Ctrl+click tabs in the same session, sleeping, editing, moving and deleting accounts, tabs and address bar, downloads, uploads, find/zoom/shortcuts inside pages, crash recovery, adblock, permissions, export/import, window position after restarts, video full screen, audio indicator, clearing one account's data, page picture under menus, memory per account, Mark of the Web on downloads, tabs in their own windows (move without reload, simultaneous use, own navigation/shortcuts/questions, return on close, restore after restart, quit by closing the main window) | `npm run test:e2e` (builds first) | `tests/e2e/` |
 | Security | Sandbox and isolation of every page, no Node.js or bridge in pages, no local files, the UI cannot be navigated or open windows and runs under its CSP, malformed IPC commands rejected, permissions denied unless allowed, dangerous protocols refused, the app itself contacts no servers (Chromium network log), popups cannot be disguised, camera and microphone are separate, screen capture refused (also legacy desktop capture), no electron-log IPC and no client certificates | part of `npm run test:e2e`; `npm run test:security` (also runs the security unit tests) | `tests/security/` |
 | UI (mock mode) | The approved prototype behaviour in Microsoft Edge: welcome flow, switching, tabs, groups, settings, backup dialogs, themes, keyboard use (screenshot captures tagged `@capture` are excluded) | `npm run test:ui` | `tests/ui/` |
-| Visual capture | Screenshots of the real app for review (synthetic workspace) | `npm run capture:desktop` | `tests/visual/` → `docs/screenshots/desktop-*.png` |
-| Mock-mode screens | Screenshots of the mock mode at several screen sizes and scalings (tests tagged `@capture`, own config `playwright.capture.config.ts`) | `npm run capture:screens` | `tests/ui/screens.capture.spec.ts` → `docs/screenshots/` |
+| Visual capture | Screenshots of the real app for review (synthetic workspace) | `npm run capture:desktop` | `tests/visual/` → `docs/screenshots/desktop-*.png` (git-ignored) |
+| Mock-mode screens | Screenshots of the mock mode at several screen sizes and scalings (tests tagged `@capture`, own config `playwright.capture.config.ts`) | `npm run capture:screens` | `tests/ui/screens.capture.spec.ts` → `docs/screenshots/` (git-ignored) |
 | Portable smoke test | The real ZIP extracted into a folder whose path has spaces and non-ASCII characters: licence and third-party notices present, data next to the app, nothing written into `app\`, second start hands over, clean exit (packaging also fails if mock-mode code reaches the desktop bundle) | `npm run package -- --smoke-test` | `scripts/smoke-portable.mjs` |
 | Performance | Start-up, switching, sleeping, crash recovery and memory with 30 synthetic accounts | `npm run test:performance` | `scripts/benchmark.ts` → `docs/benchmarks/` |
 | Portable updates | Actual hardened executable, on-demand GitHub-shaped local fixtures, verified download, readiness handoff, program replacement, automatic restart and preserved synthetic logins; corrupted download refused | part of `npm run test:e2e` | `tests/e2e/portable-update.spec.ts` |
@@ -128,7 +128,8 @@ test separately checks its preload and notification route reaches the correct ma
 one of them on the local test site) in a git-ignored folder under `.local/`, and writes
 `docs/screenshots/desktop-*.png` (main window at three sizes, light theme, narrow sidebar, menus,
 prompts, settings pages). Using a folder inside the repository keeps personal paths out of the
-screenshots. Review the images before committing them.
+screenshots. The folder is git-ignored: the images are for local review only and are never
+committed or published (owner decision 2026-12-20).
 
 ## Portable smoke test
 

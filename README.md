@@ -8,8 +8,6 @@ A lightweight, portable Windows browser for many independent website accounts �
 accounts on the same social network and the same forum — each with its own persistent login and **one click** away in a
 permanent sidebar.
 
-![ZE Browser with synthetic accounts in three groups; the active account is highlighted](docs/screenshots/desktop-main-1920x1080.png)
-
 - **Download:** [latest release](https://github.com/sidexhustle/ZEBrowser/releases/latest) — unzip,
   start `Start.bat`. Windows 10/11 x64, no installation.
 - **User guide, features and project status:** the wiki page

@@ -10,3 +10,4 @@ coverage/
 .vite/
 .DS_Store
 Thumbs.db
+docs/screenshots/

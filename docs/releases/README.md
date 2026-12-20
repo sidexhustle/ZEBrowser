@@ -27,7 +27,7 @@ Copy this list into the pull request and tick it. Commands are for WSL with the 
 3. **Version and notes** on the branch: `npm version X.Y.Z --no-git-tag-version`; CHANGELOG
    `[X.Y.Z] — date` (plain language, issue numbers); `docs/releases/notes/vX.Y.Z.md` copied from
    the previous notes with the placeholders `__ZIP_SHA__`, `__COMMIT__`, `__RUN_URL__` kept;
-   HANDOFF updated; screenshots regenerated (`npm run capture:desktop`) when the UI changed.
+   HANDOFF updated.
 4. **Verify locally:** `npm run verify:release` must pass (all stages).
 5. **Pull request** to `main` (`Fixes #N` in the body), wait for CI, merge with a merge commit
    (`gh pr merge N --merge --delete-branch`).
