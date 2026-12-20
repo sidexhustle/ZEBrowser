@@ -7,6 +7,8 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-20
+
 ### Added
 - **Bookmarks** shared by all accounts and groups (#100): a bookmarks bar below the address bar with
   nested folders (menus and submenus, a » menu for what does not fit). A click opens a bookmark in
