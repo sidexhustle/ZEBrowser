@@ -55,6 +55,8 @@ export interface BackupBookmark {
   addedAt?: number
   /** Folders only. */
   children?: BackupBookmark[]
+  /** Account group of an item on the bookmarks bar (kept for reference; restored bookmarks get no group). */
+  groupId?: string
 }
 
 /** The open tabs of one account (addresses and titles only). */
@@ -120,11 +122,12 @@ export function createBackup(
 /** The bookmarks as a backup tree, starting at the bookmarks bar. */
 export function backupBookmarks(nodes: readonly BookmarkNode[]): BackupBookmark[] {
   const tree = (parentId: string | null): BackupBookmark[] =>
-    childrenOf(nodes, parentId).map((node) =>
-      node.kind === 'folder'
+    childrenOf(nodes, parentId).map((node) => ({
+      ...(node.kind === 'folder'
         ? { title: node.title, addedAt: node.addedAt, children: tree(node.id) }
-        : { title: node.title, url: node.url, ...(node.icon ? { icon: node.icon } : {}), addedAt: node.addedAt },
-    )
+        : { title: node.title, url: node.url, ...(node.icon ? { icon: node.icon } : {}), addedAt: node.addedAt }),
+      ...(node.groupId ? { groupId: node.groupId } : {}),
+    }))
   return tree(null)
 }
 

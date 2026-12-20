@@ -20,8 +20,8 @@ export type AccountDialog = { mode: 'create'; groupId?: GroupId } | { mode: 'edi
 
 /** Add or edit a bookmark or folder (folder null: the bookmarks bar). */
 export type BookmarkDialog =
-  | { mode: 'add-link'; parentId: string | null; index?: number; title?: string; url?: string }
-  | { mode: 'add-folder'; parentId: string | null; index?: number }
+  | { mode: 'add-link'; parentId: string | null; index?: number; title?: string; url?: string; groupId?: string | null }
+  | { mode: 'add-folder'; parentId: string | null; index?: number; groupId?: string | null }
   | { mode: 'edit'; bookmarkId: string }
   | null
 

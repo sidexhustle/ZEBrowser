@@ -1,7 +1,7 @@
 # Development handoff
 
 Concise state for the next agent or developer. Update at every meaningful checkpoint.
-Last update: 2026-12-20, v1.7.0 (images from links, fuller backups).
+Last update: 2026-12-20, v1.8.0 (bookmark groups, organising bookmarks and tabs).
 
 ## Where things are
 
@@ -18,7 +18,18 @@ Last update: 2026-12-20, v1.7.0 (images from links, fuller backups).
 
 ## Current phase
 
-**v1.7.0 (current)** — *Images from links and fuller backups* (#107, #102, #105; OpenSpec
+**v1.8.0 (current)** — *Organising bookmarks and tabs* (#109–#112; OpenSpec
+`organise-bookmarks-and-tabs`). Bookmarks: `groupId` on items directly on the bar (schema 4,
+`group_id` → `groups` ON DELETE SET NULL; migration `0003` was hand-corrected because drizzle-kit
+dropped the ON DELETE clause of the added column; fixture `schema-v4.sql`); `groupOf`, `barItems`,
+`findInGroup`, `moveNodes`, `removeNodes` in `src/core/domain/bookmarks.ts`; bars and the star filter
+by the account's group; the workspace is saved before a group is assigned (FK). Imports (files and
+backups) → new folder "Imported" without a group. Settings › Bookmarks: selection, native drag and
+drop (`bookmarks:moveMany`), `bookmarks:deleteMany`, `bookmarks:setGroup`, filter and labels.
+`bookmarks:openAll`, `tab:closeSide`. Owner declined: tab groups, duplicating an account with its
+login, confirmation before Open all.
+
+**v1.7.0** — *Images from links and fuller backups* (#107, #102, #105; OpenSpec
 `add-icon-links-and-fuller-backups`). `image:download` → `ImageDownloader` (own cookieless session,
 every request/redirect checked in `onBeforeRequest` incl. DNS, 5 MB / 15 s / 5 redirects, content
 recognised by signature, ≤ 4096 px — `src/core/domain/images.ts`); the UI fits images with a canvas
@@ -110,7 +121,7 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 ## How to continue
 
 - New owner requests arrive as GitHub Issues (often only a title): triage them (AGENTS.md § 5).
-- Next version: set `package.json` to `1.8.0-dev` on `develop` when the first change lands, add
+- Next version: set `package.json` to `1.9.0-dev` on `develop` when the first change lands, add
   entries under `[Unreleased]` in CHANGELOG, and release it with the **Release checklist** in
   docs/releases/README.md (every change the owner notices is released once merged).
 - Keep `docs/security/dependencies.md` current when dependencies change; repeat a security review

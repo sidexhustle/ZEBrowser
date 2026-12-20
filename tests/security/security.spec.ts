@@ -101,6 +101,8 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
       ['bookmarks:open', { bookmarkId: '../../Windows' }],
       ['bookmarks:move', { bookmarkId: 'bm-1', parentId: null, index: -1 }],
       ['image:download', { url: 5 }],
+      ['bookmarks:moveMany', { bookmarkIds: [], parentId: null, index: 0 }],
+      ['tab:closeSide', { accountId: 'a', tabId: 't', side: 'middle' }],
       ['bookmarks:update', { bookmarkId: 'bm-1', icon: 'x'.repeat(5000) }],
     ] as const) {
       try {
@@ -116,6 +118,8 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
     'Invalid request.',
     'Invalid request.',
     'Unknown command.',
+    'Invalid request.',
+    'Invalid request.',
     'Invalid request.',
     'Invalid request.',
     'Invalid request.',
@@ -326,6 +330,11 @@ test('a tab window’s interface may only act on its own tab and receives only t
   // Image downloads and website icons for bookmarks belong to the main window.
   expect(await attempt('image:download', { url: 'https://images.example/a.png' })).toBe('Not allowed.')
   expect(await attempt('bookmarks:pageIcon', { url: 'https://example.com/', icon: 'data:image/png;base64,AAAA' })).toBe('Not allowed.')
+  // Organising bookmarks, opening a folder and closing other tabs belong to the main window too.
+  expect(await attempt('bookmarks:deleteMany', { bookmarkIds: ['bm-1'] })).toBe('Not allowed.')
+  expect(await attempt('bookmarks:setGroup', { bookmarkIds: ['bm-1'], groupId: null })).toBe('Not allowed.')
+  expect(await attempt('bookmarks:openAll', { bookmarkId: 'bm-1' })).toBe('Not allowed.')
+  expect(await attempt('tab:closeSide', { accountId: accountA.id, tabId: 'tab-1', side: 'left' })).toBe('Not allowed.')
   expect(await attempt('backup:export', { includePasswords: false })).toBe('Not allowed.')
   expect(await attempt('settings:update', { patch: { adblock: false } })).toBe('Not allowed.')
   expect(await attempt('logins:reveal', { loginId: 'login-1' })).toBe('Not allowed.')

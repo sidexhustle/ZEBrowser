@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, session, shell, type IpcMainInvokeEvent, type WebContents } from 'electron'
-import { BookmarkError } from '@core/domain/bookmarks'
+import { BookmarkError, childrenOf } from '@core/domain/bookmarks'
 import { ImageError } from '@core/domain/images'
 import { originOf } from '@core/domain/navigation'
 import { parseSavedTabWindows, serializeTabWindows } from '@core/domain/window-placement'
@@ -401,6 +401,13 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     log,
   })
   const images = new ImageDownloader({ log, allowLoopback: TEST_MODE })
+  /** A group for bookmarks: it must exist and be saved, as the bookmarks table refers to it. */
+  const bookmarkGroup = (groupId: string | null | undefined): string | null => {
+    if (!groupId) return null
+    if (!service.getConfig().groups.some((group) => group.id === groupId)) throw new BookmarkError('This group no longer exists.')
+    service.saveIfDirty()
+    return groupId
+  }
   const bookmarkFiles = new BookmarkFiles({ window, store: bookmarkStore, newId: () => newId('bm'), log })
   const updates = new UpdateService({
     version: app.getVersion(),
@@ -520,6 +527,8 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     }
   }
   service.onChange((change) => {
+    // Bookmarks of a deleted group keep existing without a group (the database does the same).
+    if (change.config) bookmarkStore.retainGroups(new Set(service.getConfig().groups.map((group) => group.id)))
     accountNotifications.reconcile()
     statePublisher.schedule()
     if ((change.persist || change.config) && !saveTimer) saveTimer = setTimeout(save, SAVE_DELAY_MS)
@@ -604,15 +613,19 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'group:move': ({ groupId, delta }) => service.moveGroup(groupId, delta),
     'group:delete': ({ groupId, mode }) => service.deleteGroup(groupId, mode),
     'settings:update': ({ patch }) => service.updateSettings(patch),
-    'bookmarks:add': ({ parentId, title, url, index, icon }) => ({
-      bookmarkId: bookmarkStore.add({ parentId, title, url, index, icon }).id,
+    'bookmarks:add': ({ parentId, title, url, index, icon, groupId }) => ({
+      bookmarkId: bookmarkStore.add({ parentId, title, url, index, icon, groupId: bookmarkGroup(groupId) }).id,
     }),
-    'bookmarks:addFolder': ({ parentId, title, index }) => ({ bookmarkId: bookmarkStore.addFolder({ parentId, title, index }).id }),
+    'bookmarks:addFolder': ({ parentId, title, index, groupId }) => ({
+      bookmarkId: bookmarkStore.addFolder({ parentId, title, index, groupId: bookmarkGroup(groupId) }).id,
+    }),
     'bookmarks:addTab': ({ accountId, tabId, icon }) => {
       const tab = service.getRuntime().sessions[accountId]?.tabs.find((item) => item.id === tabId)
       if (!tab || tab.state === 'invalid-url') throw new BookmarkError('This page cannot be bookmarked.')
       const revision = bookmarkStore.getRevision()
-      const bookmark = bookmarkStore.addPage({ title: tab.title, url: tab.url, icon })
+      // The page goes onto the bars of the account's group.
+      const groupId = bookmarkGroup(service.getConfig().accounts.find((account) => account.id === accountId)?.groupId ?? null)
+      const bookmark = bookmarkStore.addPage({ title: tab.title, url: tab.url, icon, groupId })
       return { bookmarkId: bookmark.id, added: bookmarkStore.getRevision() !== revision }
     },
     'bookmarks:update': ({ bookmarkId, title, url, icon }) => bookmarkStore.update(bookmarkId, { title, url, icon }),
@@ -621,6 +634,19 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     },
     'bookmarks:move': ({ bookmarkId, parentId, index }) => bookmarkStore.move(bookmarkId, parentId, index),
     'bookmarks:delete': ({ bookmarkId }) => ({ removed: bookmarkStore.remove(bookmarkId) }),
+    'bookmarks:moveMany': ({ bookmarkIds, parentId, index }) => bookmarkStore.moveMany(bookmarkIds, parentId, index),
+    'bookmarks:deleteMany': ({ bookmarkIds }) => ({ removed: bookmarkStore.removeMany(bookmarkIds) }),
+    'bookmarks:setGroup': ({ bookmarkIds, groupId }) => bookmarkStore.setGroup(bookmarkIds, bookmarkGroup(groupId)),
+    'bookmarks:openAll': ({ bookmarkId }) => {
+      const folder = bookmarkStore.get(bookmarkId)
+      if (folder?.kind !== 'folder') throw new BookmarkError('This folder no longer exists.')
+      const accountId = service.getRuntime().activeAccountId
+      if (!accountId) throw new WorkspaceError('Add an account first.')
+      const links = childrenOf(bookmarkStore.list(), folder.id).filter((node) => node.kind === 'link' && node.url)
+      // The first one is shown; the others open behind it, in order.
+      links.forEach((node, index) => void service.openTab(accountId, node.url, { background: index > 0 }))
+      return { opened: links.length }
+    },
     'bookmarks:open': ({ bookmarkId, newTab }, { sender }) => {
       const url = bookmarkStore.get(bookmarkId)?.url
       if (!url) throw new BookmarkError('This bookmark no longer exists.')
@@ -639,6 +665,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     'tab:open': ({ accountId, url, background }) => void service.openTab(accountId, url, { background }),
     'tab:close': ({ accountId, tabId }) => service.closeTab(accountId, tabId),
     'tab:reopen': ({ accountId }) => service.reopenClosedTab(accountId),
+    'tab:closeSide': ({ accountId, tabId, side }) => service.closeTabsBeside(accountId, tabId, side),
     'tab:navigate': ({ accountId, tabId, input }) => service.navigate(accountId, tabId, input),
     'tab:back': ({ accountId, tabId }) => service.goBack(accountId, tabId),
     'tab:forward': ({ accountId, tabId }) => service.goForward(accountId, tabId),

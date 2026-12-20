@@ -13,12 +13,28 @@ async function useFile(ze: ZeApp, file: string): Promise<void> {
   }, file)
 }
 
-/** Adds bookmarks through the app's own interface command (faster than clicking for setup). */
+/** The id and name of the group of the account being used. */
+async function activeGroup(ze: ZeApp): Promise<{ id: string; name: string }> {
+  return ze.ui.evaluate(async () => {
+    const state = await (window as typeof window & { ze: ZeBridge }).ze.invoke('state:get', {})
+    const account = state.config!.accounts.find((item) => item.id === state.runtime.activeAccountId)!
+    return state.config!.groups.find((group) => group.id === account.groupId)!
+  })
+}
+
+/**
+ * Adds bookmarks through the app's own interface command (faster than clicking for setup); items
+ * on the bar get the group of the account being used unless they name one.
+ */
 async function addBookmarks(ze: ZeApp, items: CommandPayload<'bookmarks:add'>[]): Promise<void> {
-  await ze.ui.evaluate(async (list) => {
-    const bridge = (window as typeof window & { ze: ZeBridge }).ze
-    for (const item of list) await bridge.invoke('bookmarks:add', item)
-  }, items)
+  const group = await activeGroup(ze)
+  await ze.ui.evaluate(
+    async ({ list, groupId }) => {
+      const bridge = (window as typeof window & { ze: ZeBridge }).ze
+      for (const item of list) await bridge.invoke('bookmarks:add', { groupId: item.parentId === null ? groupId : undefined, ...item })
+    },
+    { list: items, groupId: group.id },
+  )
 }
 
 async function bookmarks(ze: ZeApp): Promise<BookmarkNode[]> {
@@ -30,7 +46,7 @@ function outline(items: readonly FileItem[]): unknown[] {
   return items.map((item) => (item.kind === 'folder' ? [item.title, outline(item.children)] : [item.title, item.url]))
 }
 
-test('bookmarks are shared by all accounts: the star and Ctrl+D bookmark a page, a click opens it in the current account', async ({
+test('bookmarks show for the accounts of their group: the star and Ctrl+D bookmark a page, a click opens it in the current account', async ({
   ze,
   site,
 }) => {
@@ -67,7 +83,7 @@ test('bookmarks are shared by all accounts: the star and Ctrl+D bookmark a page,
   await panel.getByLabel('Name').press('Enter')
   await expect(bar.getByRole('button', { name: 'Links', exact: true })).toBeVisible()
 
-  // Another account sees the same bar; a click opens the bookmark in that account's tab.
+  // Another account of the same group sees the same bar; a click opens the bookmark in that account's tab.
   await ze.addAccount('Account B', '/account?acct=B')
   const pageB = await ze.page('/account?acct=B')
   await expect(bar.getByRole('button')).toHaveText(['Account page', 'Links'])
@@ -82,6 +98,27 @@ test('bookmarks are shared by all accounts: the star and Ctrl+D bookmark a page,
   await bar.getByRole('button', { name: 'Account page', exact: true }).click({ button: 'middle' })
   await expect(ze.tabs()).toHaveCount(3)
   await expect(ze.tabs().first()).toHaveAttribute('aria-selected', 'true')
+
+  // An account of another group has its own bar: the star adds to that group only.
+  const work = await ze.ui.evaluate(async () => (window as typeof window & { ze: ZeBridge }).ze.invoke('group:add', { name: 'Work' }))
+  await ze.addAccount('Account W', '/account?acct=W')
+  const accountW = (await ze.accountRow('Account W').getAttribute('data-account-id'))!
+  await ze.ui.evaluate(
+    async ({ accountId, groupId }) =>
+      (window as typeof window & { ze: ZeBridge }).ze.invoke('account:update', { accountId, patch: { groupId } }),
+    { accountId: accountW, groupId: work.groupId },
+  )
+  await ze.selectAccount('Account W')
+  await ze.page('/account?acct=W')
+  await expect(bar).toContainText('No bookmarks for the group “Work” yet')
+  // The same page as in the other group's bar is not bookmarked here.
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.click()
+  await expect(panel).toContainText('Bookmark added')
+  await panel.getByRole('button', { name: 'Done' }).click()
+  await expect(bar.getByRole('button')).toHaveText(['Test account page'])
+  await ze.selectAccount('Account B')
+  await expect(bar.getByRole('button')).toHaveText(['Account page', 'Links'])
 
   await ze.restart()
   await expect(ze.ui.getByTestId('bookmarks-bar').getByRole('button')).toHaveText(['Account page', 'Links'])
@@ -102,8 +139,11 @@ test('nested folders open as menus; bookmarks are added, edited, moved and delet
     await ze.ui.getByRole('option', { name, exact: true }).click()
   }
 
+  const group = await activeGroup(ze)
   await settings.getByRole('button', { name: 'Add folder…' }).click()
   await dialog.getByLabel('Name').fill('News')
+  await dialog.getByLabel('Show in group').click()
+  await ze.ui.getByRole('option', { name: group.name, exact: true }).click()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toHaveCount(0)
   await settings.getByRole('button', { name: 'Add folder…' }).click()
@@ -193,7 +233,10 @@ test('bookmarks that do not fit are in the » menu; the bookmarks bar can be hid
   await expect(ze.ui.getByTestId('bookmarks-bar')).toBeVisible()
 })
 
-test('imports bookmark files of Chrome and Edge like Chrome and exports a file in Chrome’s format', async ({ ze, site }) => {
+test('imports bookmark files of Chrome and Edge into a folder “Imported” without a group and exports a file in Chrome’s format', async ({
+  ze,
+  site,
+}) => {
   await ze.addAccount('Account A', '/account?acct=A')
   const file = join(ze.dataDir, 'bookmarks_12_20_26.html')
   writeFileSync(
@@ -225,17 +268,29 @@ test('imports bookmark files of Chrome and Edge like Chrome and exports a file i
   await ze.ui.keyboard.press('Control+Shift+O')
   await ze.ui.getByTestId('import-bookmarks').click()
   await expect(ze.ui.getByRole('status')).toContainText(
-    'Imported 3 bookmarks and 1 folder onto the bookmarks bar and into the folder “Imported”. 1 entry that is not a web address was skipped.',
+    'Imported 3 bookmarks and 1 folder into the folder “Imported”. 1 entry that is not a web address was skipped.',
   )
-  // Importing again into a bar that has bookmarks: everything goes into a new folder.
+  // Importing again: another new folder.
   await ze.ui.getByTestId('import-bookmarks').click()
   await expect(ze.ui.getByRole('status')).toContainText('into the folder “Imported (1)”')
+  // Without a group they are only listed in Settings; given a group, they show on its bars.
+  const tree = ze.ui.getByTestId('bookmark-tree')
+  await expect(tree.getByTestId('bookmark-group-label')).toHaveText(['No group', 'No group'])
+  await expect(ze.ui.getByTestId('no-group-note')).toContainText('2 items on the bookmarks bar have no group')
   await ze.ui.keyboard.press('Escape')
   const bar = ze.ui.getByTestId('bookmarks-bar')
-  await expect(bar.getByRole('button')).toHaveText(['Docs & notes', 'News', 'Imported', 'Imported (1)'])
+  await expect(bar.getByRole('button')).toHaveCount(1)
+  await expect(bar).toContainText('No bookmarks for')
+  await ze.ui.keyboard.press('Control+Shift+O')
+  await tree.getByRole('treeitem', { name: 'Imported (1)' }).click()
+  await ze.ui.getByTestId('set-group').click()
+  await ze.ui.getByRole('option', { name: (await activeGroup(ze)).name, exact: true }).click()
+  await ze.ui.keyboard.press('Escape')
+  await ze.ui.keyboard.press('Escape')
+  await expect(bar.getByRole('button')).toHaveText(['Imported (1)'])
   await bar.getByRole('button', { name: 'Imported (1)', exact: true }).click()
-  await ze.ui.getByRole('menuitem', { name: 'Bookmarks bar' }).hover()
-  await expect(ze.ui.getByRole('menuitem', { name: 'Docs & notes' })).toBeVisible()
+  await ze.ui.getByRole('menuitem', { name: 'News' }).hover()
+  await expect(ze.ui.getByRole('menuitem', { name: 'Inbox' })).toBeVisible()
   await ze.ui.keyboard.press('Escape')
   await ze.ui.keyboard.press('Escape')
 
@@ -255,19 +310,19 @@ test('imports bookmark files of Chrome and Edge like Chrome and exports a file i
     [
       'Bookmarks bar',
       [
-        ['Docs & notes', site.url('/account?acct=docs')],
-        ['News', [['Inbox', site.url('/title?count=5')]]],
-        ['Imported', [['Other bookmark', site.url('/links')]]],
+        [
+          'Imported',
+          [
+            ['Docs & notes', site.url('/account?acct=docs')],
+            ['News', [['Inbox', site.url('/title?count=5')]]],
+            ['Other bookmark', site.url('/links')],
+          ],
+        ],
         [
           'Imported (1)',
           [
-            [
-              'Bookmarks bar',
-              [
-                ['Docs & notes', site.url('/account?acct=docs')],
-                ['News', [['Inbox', site.url('/title?count=5')]]],
-              ],
-            ],
+            ['Docs & notes', site.url('/account?acct=docs')],
+            ['News', [['Inbox', site.url('/title?count=5')]]],
             ['Other bookmark', site.url('/links')],
           ],
         ],
@@ -295,4 +350,120 @@ test('a tab window shows the bookmarks bar and opens a bookmark in its own page;
   await ze.pressInPage('/links?acct=A', 'D', ['control'])
   await expect(ze.ui.getByTestId('bookmark-panel')).toHaveCount(0)
   expect(await bookmarks(ze)).toHaveLength(1)
+})
+
+test('Settings › Bookmarks: select several, drag them into a folder or between items, delete several at once', async ({ ze, site }) => {
+  await ze.addAccount('Account A', '/account?acct=A')
+  await ze.page('/account?acct=A')
+  await addBookmarks(
+    ze,
+    ['One', 'Two', 'Three', 'Four'].map((title) => ({ parentId: null, title, url: site.url(`/account?acct=${title}`) })),
+  )
+  const group = await activeGroup(ze)
+  await ze.ui.evaluate(
+    async (groupId) =>
+      (window as typeof window & { ze: ZeBridge }).ze.invoke('bookmarks:addFolder', {
+        parentId: null,
+        title: 'Friends',
+        index: 0,
+        groupId,
+      }),
+    group.id,
+  )
+  const bar = ze.ui.getByTestId('bookmarks-bar')
+  await expect(bar.getByRole('button')).toHaveText(['Friends', 'One', 'Two', 'Three', 'Four'])
+
+  await ze.ui.keyboard.press('Control+Shift+O')
+  const tree = ze.ui.getByTestId('bookmark-tree')
+  const row = (name: string) => tree.getByRole('treeitem', { name, exact: true })
+  await row('One').click()
+  await row('Three').click({ modifiers: ['Control'] })
+  await expect(ze.ui.getByTestId('bookmark-selection')).toContainText('2 selected')
+  await expect(row('One')).toHaveAttribute('aria-selected', 'true')
+  await expect(row('Two')).toHaveAttribute('aria-selected', 'false')
+
+  // Drag the selection onto the folder: both move inside, in their order.
+  await row('Three').dragTo(row('Friends'))
+  await tree.getByRole('button', { name: 'Open Friends' }).click()
+  await expect(tree.getByRole('treeitem')).toHaveText([/Friends/u, /One/u, /Three/u, /Two/u, /Four/u])
+  await expect(row('One')).toHaveAttribute('aria-level', '2')
+
+  // Drag one item out, before the folder (upper edge of the row): it shows on the bar again.
+  const box = (await row('Friends').boundingBox())!
+  await row('Three').click()
+  await expect(ze.ui.getByTestId('bookmark-selection')).toContainText('1 selected')
+  await row('Three').dragTo(row('Friends'), { targetPosition: { x: box.width / 2, y: 2 } })
+  await expect(tree.getByRole('treeitem')).toHaveText([/Three/u, /Friends/u, /One/u, /Two/u, /Four/u])
+  await expect(row('Three')).toHaveAttribute('aria-level', '1')
+
+  // Below an open folder (lower edge of its row): the item becomes the folder's first item.
+  await row('Three').dragTo(row('Friends'), { targetPosition: { x: box.width / 2, y: box.height - 2 } })
+  await expect(tree.getByRole('treeitem')).toHaveText([/Friends/u, /Three/u, /One/u, /Two/u, /Four/u])
+  await expect(row('Three')).toHaveAttribute('aria-level', '2')
+
+  // Shift+click selects a range; "Delete selected" deletes all of it after one confirmation.
+  await row('Two').click()
+  await row('Four').click({ modifiers: ['Shift'] })
+  await expect(ze.ui.getByTestId('bookmark-selection')).toContainText('2 selected')
+  await ze.ui.getByTestId('delete-selected').click()
+  await expect(ze.ui.getByRole('alertdialog')).toContainText('Delete 2 selected items?')
+  await ze.ui.getByTestId('confirm-delete-selected').click()
+  await expect(tree.getByRole('treeitem')).toHaveText([/Friends/u, /Three/u, /One/u])
+
+  // With a group filter, the arrows move past items of other groups that are not shown.
+  const other = await ze.ui.evaluate(async () => (window as typeof window & { ze: ZeBridge }).ze.invoke('group:add', { name: 'Other' }))
+  await ze.ui.evaluate(
+    async ({ groupId, url }) =>
+      (window as typeof window & { ze: ZeBridge }).ze.invoke('bookmarks:add', { parentId: null, title: 'Hidden', url, groupId }),
+    { groupId: other.groupId, url: site.url('/account?acct=hidden') },
+  )
+  await addBookmarks(ze, [{ parentId: null, title: 'Last', url: site.url('/account?acct=last') }])
+  await ze.ui.getByTestId('bookmark-filter').click()
+  await ze.ui.getByRole('option', { name: group.name, exact: true }).click()
+  await expect(tree.getByRole('treeitem', { level: 1 })).toHaveText([/Friends/u, /Last/u])
+  await tree.getByRole('button', { name: 'Move Last up' }).click()
+  await expect(tree.getByRole('treeitem', { level: 1 })).toHaveText([/Last/u, /Friends/u])
+  await expect(tree.getByRole('button', { name: 'Move Last up' })).toBeDisabled()
+  await ze.ui.keyboard.press('Escape')
+  await expect(bar.getByRole('button')).toHaveText(['Last', 'Friends'])
+})
+
+test('Open all opens the bookmarks of a folder as tabs of the current account; tabs close to the left or right', async ({ ze, site }) => {
+  await ze.addAccount('Account A', '/account?acct=A')
+  await ze.page('/account?acct=A')
+  const group = await activeGroup(ze)
+  await ze.ui.evaluate(
+    async ({ groupId, urls }) => {
+      const api = (window as typeof window & { ze: ZeBridge }).ze
+      const { bookmarkId } = await api.invoke('bookmarks:addFolder', { parentId: null, title: 'Friends', groupId })
+      for (const [index, url] of urls.entries())
+        await api.invoke('bookmarks:add', { parentId: bookmarkId, title: `Friend ${index + 1}`, url })
+      const sub = await api.invoke('bookmarks:addFolder', { parentId: bookmarkId, title: 'Sub' })
+      await api.invoke('bookmarks:add', { parentId: sub.bookmarkId, title: 'Not opened', url: urls[0].replace('acct=F1', 'acct=sub') })
+    },
+    { groupId: group.id, urls: [site.url('/account?acct=F1'), site.url('/links?acct=F2'), site.url('/title?count=3')] },
+  )
+  await ze.ui.getByTestId('bookmarks-bar').getByRole('button', { name: 'Friends', exact: true }).click({ button: 'right' })
+  await ze.ui.getByRole('menuitem', { name: 'Open all (3)' }).click()
+  await expect(ze.tabs()).toHaveCount(4)
+  // The first opened bookmark is shown.
+  await expect(ze.tabs().nth(1)).toHaveAttribute('aria-selected', 'true')
+  await ze.page('/account?acct=F1')
+  await ze.page('/links?acct=F2')
+  expect((await ze.viewWindows()).some((view) => view.url.includes('acct=sub'))).toBe(false)
+
+  // Close tabs to the right of the second tab, then to the left of it.
+  await ze.tabs().nth(1).click({ button: 'right' })
+  await ze.ui.getByRole('menuitem', { name: 'Close tabs to the right' }).click()
+  await expect(ze.tabs()).toHaveCount(2)
+  await ze.tabs().nth(1).click({ button: 'right' })
+  await ze.ui.getByRole('menuitem', { name: 'Close tabs to the left' }).click()
+  await expect(ze.tabs()).toHaveCount(1)
+  await ze.tabs().first().click({ button: 'right' })
+  await expect(ze.ui.getByRole('menuitem', { name: 'Close tabs to the left' })).toBeDisabled()
+  await expect(ze.ui.getByRole('menuitem', { name: 'Close tabs to the right' })).toBeDisabled()
+  await ze.ui.keyboard.press('Escape')
+  // Each closed tab can be reopened.
+  await ze.ui.keyboard.press('Control+Shift+T')
+  await expect(ze.tabs()).toHaveCount(2)
 })

@@ -296,10 +296,9 @@ export function uniqueFolderName(existing: readonly BookmarkNode[], name: string
 }
 
 /**
- * Where imported bookmarks go, like Chrome: with an empty bookmarks bar, the file's bookmarks-bar
- * items go directly onto the bar (all items when the file has none) and the rest into a new folder
- * "Imported"; otherwise everything goes into a new folder "Imported" at the end of the bar, the
- * file's bookmarks-bar folder first. Duplicates are kept.
+ * Where imported bookmarks go (owner decision 2026-12-20): always into a new folder "Imported"
+ * ("Imported (1)", …) without a group — first the file's bookmarks-bar items, then its other
+ * items — so that the user gives them a group in Settings. Duplicates are kept.
  */
 export function placeImport(
   existing: readonly BookmarkNode[],
@@ -310,9 +309,16 @@ export function placeImport(
   const toolbarIndex = items.findIndex((item) => item.kind === 'folder' && item.toolbar)
   const toolbar = toolbarIndex >= 0 ? (items[toolbarIndex] as FileFolder) : null
   const others = items.filter((_, index) => index !== toolbarIndex)
-  const barIsEmpty = childrenOf(existing, null).length === 0
-  const result: ImportPlacement = { nodes: [], bookmarks: 0, folders: 0, onBar: false, folder: null }
-  const add = (item: FileItem, parentId: string | null) => {
+  const folder = uniqueFolderName(existing, 'Imported')
+  const folderId = newId()
+  const result: ImportPlacement = {
+    nodes: [{ id: folderId, parentId: null, kind: 'folder', title: folder, addedAt: now }],
+    bookmarks: 0,
+    folders: 0,
+    onBar: false,
+    folder,
+  }
+  const add = (item: FileItem, parentId: string) => {
     const id = newId()
     if (item.kind === 'folder') {
       result.nodes.push({ id, parentId, kind: 'folder', title: item.title, addedAt: item.addedAt ?? now })
@@ -331,25 +337,6 @@ export function placeImport(
       result.bookmarks += 1
     }
   }
-  let importedId: string | null = null
-  const imported = () => {
-    if (importedId === null) {
-      importedId = newId()
-      result.folder = uniqueFolderName(existing, 'Imported')
-      result.nodes.push({ id: importedId, parentId: null, kind: 'folder', title: result.folder, addedAt: now })
-    }
-    return importedId
-  }
-  const toolbarItems = toolbar?.children ?? []
-  if (barIsEmpty && toolbarItems.length > 0) {
-    for (const item of toolbarItems) add(item, null)
-    result.onBar = true
-    for (const item of others) add(item, imported())
-  } else if (barIsEmpty) {
-    for (const item of others) add(item, null)
-    result.onBar = others.length > 0
-  } else {
-    for (const item of toolbar && toolbarItems.length > 0 ? [toolbar, ...others] : others) add(item, imported())
-  }
+  for (const item of [...(toolbar?.children ?? []), ...others]) add(item, folderId)
   return result
 }

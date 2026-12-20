@@ -1,6 +1,6 @@
 import { ImageUp, Link2, RotateCcw } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { BOOKMARK_LIMITS, bookmarkLabel, bookmarkUrl, folderChoices, subtreeIds, type BookmarkNode } from '@core/domain/bookmarks'
+import { BOOKMARK_LIMITS, bookmarkLabel, bookmarkUrl, folderChoices, groupOf, subtreeIds, type BookmarkNode } from '@core/domain/bookmarks'
 import { pluralize } from '@core/domain/identity'
 import {
   AlertDialog,
@@ -21,11 +21,45 @@ import { readAsDataUrl } from '@/features/accounts/avatar-image'
 import { ImageLinkField } from '@/features/images/ImageLinkField'
 import { useBrowserState } from '@/platform/browser-state'
 import { useUi, type BookmarkDialog as DialogRequest } from '@/state/ui-store'
+import { useWorkspace } from '@/state/workspace-store'
 import { bookmarkCommand, smallIcon } from './bookmark-actions'
 import { BookmarkIcon } from './BookmarksBar'
 
 /** Select value of the bookmarks bar (folder ids never look like this). */
 const BAR = '__bookmarks-bar__'
+/** Select value of "No group" (group ids never look like this). */
+const NO_GROUP = '__no-group__'
+
+/** An account group for bookmarks on the bar, or "No group" (then shown only in Settings). */
+export function GroupSelect({
+  id,
+  value,
+  onChange,
+  groups,
+  label,
+}: {
+  id?: string
+  value: string | null
+  onChange: (groupId: string | null) => void
+  groups: readonly { id: string; name: string }[]
+  label?: string
+}) {
+  return (
+    <Select value={value ?? NO_GROUP} onValueChange={(next) => onChange(next === NO_GROUP ? null : next)}>
+      <SelectTrigger id={id} aria-label={label} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        <SelectItem value={NO_GROUP}>No group (only in Settings)</SelectItem>
+        {groups.map((group) => (
+          <SelectItem key={group.id} value={group.id}>
+            {group.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 /** The bookmarks bar and all folders, indented by level; without `excluding` and what is inside it. */
 export function FolderSelect({
@@ -33,14 +67,23 @@ export function FolderSelect({
   value,
   onChange,
   excluding,
+  inGroup,
 }: {
   id: string
   value: string | null
   onChange: (parentId: string | null) => void
   excluding?: string
+  /** Only folders shown on the bars of this group (undefined: all folders). */
+  inGroup?: string | null
 }) {
   const nodes = useBrowserState((state) => state.bookmarks)
-  const choices = useMemo(() => folderChoices(nodes, excluding), [nodes, excluding])
+  const choices = useMemo(
+    () =>
+      folderChoices(nodes, excluding).filter(
+        (choice) => inGroup === undefined || choice.id === null || groupOf(nodes, choice.id) === inGroup,
+      ),
+    [nodes, excluding, inGroup],
+  )
   return (
     <Select value={value ?? BAR} onValueChange={(next) => onChange(next === BAR ? null : next)}>
       <SelectTrigger id={id} className="w-full">
@@ -75,6 +118,12 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
   const [url, setUrl] = useState(editing?.url ?? (dialog.mode === 'add-link' ? (dialog.url ?? '') : ''))
   const startFolder = editing ? editing.parentId : dialog.mode === 'edit' ? null : dialog.parentId
   const [parentId, setParentId] = useState<string | null>(startFolder)
+  const nodes = useBrowserState((state) => state.bookmarks)
+  const groups = useWorkspace((state) => state.groups)
+  /** Group of the item when it is directly on the bar (items in a folder follow the folder). */
+  const [groupId, setGroupId] = useState<string | null>(
+    editing ? groupOf(nodes, editing.id) : dialog.mode === 'edit' ? null : (dialog.groupId ?? null),
+  )
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
   /** The icon chosen in this dialog: undefined = unchanged, null = automatic icon. */
@@ -112,9 +161,12 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
         if (parentId !== editing.parentId) {
           if ((await bookmarkCommand('bookmarks:move', { bookmarkId: editing.id, parentId, index: BOOKMARK_LIMITS.nodes })) === null) return
         }
+        if (parentId === null && groupId !== groupOf(nodes, editing.id)) {
+          if ((await bookmarkCommand('bookmarks:setGroup', { bookmarkIds: [editing.id], groupId })) === null) return
+        }
       } else if (isFolder) {
-        if ((await bookmarkCommand('bookmarks:addFolder', { parentId, title, index })) === null) return
-      } else if ((await bookmarkCommand('bookmarks:add', { parentId, title, url, index, icon: icon ?? undefined })) === null) {
+        if ((await bookmarkCommand('bookmarks:addFolder', { parentId, title, index, groupId })) === null) return
+      } else if ((await bookmarkCommand('bookmarks:add', { parentId, title, url, index, icon: icon ?? undefined, groupId })) === null) {
         return
       }
       close()
@@ -130,7 +182,7 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
         <DialogHeader>
           <DialogTitle className="text-heading">{editing ? `Edit ${what}` : `Add ${what}`}</DialogTitle>
           <DialogDescription id="bookmark-dialog-description" className="text-ui text-fg-muted">
-            Bookmarks are shared by all accounts.
+            On the bookmarks bar, a bookmark or folder shows for the accounts of its group.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -227,6 +279,16 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
               excluding={editing?.kind === 'folder' ? editing.id : undefined}
             />
           </div>
+          {parentId === null ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="bookmark-group" className="text-label font-semibold text-fg">
+                Show in group
+              </Label>
+              <GroupSelect id="bookmark-group" value={groupId} onChange={setGroupId} groups={groups} />
+            </div>
+          ) : (
+            <p className="text-label text-fg-muted">In a folder, it shows wherever its folder shows.</p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               Cancel

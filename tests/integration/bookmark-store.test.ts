@@ -7,7 +7,8 @@ import { BOOKMARK_LIMITS, BookmarkError, childrenOf, type BookmarkNode } from '@
 import { BookmarkStore } from '@infra/persistence/bookmark-store'
 import { openDatabase, type AppDatabase } from '@infra/persistence/database'
 import { MIGRATIONS } from '@infra/persistence/migrations'
-import { loadWorkspace } from '@infra/persistence/workspace-repository'
+import { loadWorkspace, SqliteWorkspaceRepository } from '@infra/persistence/workspace-repository'
+import { DEFAULT_SETTINGS } from '@core/domain/types'
 
 const FIXTURES = join(import.meta.dirname, '../fixtures')
 const ICON =
@@ -74,8 +75,8 @@ describe('bookmark store', () => {
 
   it('bookmarks a page once and refuses addresses, folders and nesting it cannot keep', async () => {
     const store = await BookmarkStore.load(await open(), newId)
-    const page = store.addPage({ title: 'Page', url: 'https://example.com/page' })
-    expect(store.addPage({ title: 'Page again', url: 'https://example.com/page' }).id).toBe(page.id)
+    const page = store.addPage({ title: 'Page', url: 'https://example.com/page', groupId: null })
+    expect(store.addPage({ title: 'Page again', url: 'https://example.com/page', groupId: null }).id).toBe(page.id)
     expect(store.list()).toHaveLength(1)
     expect(() => store.add({ parentId: null, title: 'Script', url: 'javascript:alert(1)' })).toThrow(BookmarkError)
     expect(() => store.add({ parentId: page.id, title: 'Into a bookmark', url: 'https://example.com/' })).toThrow(
@@ -124,6 +125,53 @@ describe('bookmark store', () => {
     const imported: BookmarkNode[] = [{ id: 'x1', parentId: 'nowhere', kind: 'folder', title: 'x', addedAt: 1 }]
     expect(() => restarted.checkInsert(imported)).toThrow(BookmarkError)
     expect(restarted.list()).toHaveLength(5)
+  })
+
+  it('keeps groups of items on the bar; a deleted group leaves its bookmarks without a group; several items move and go together', async () => {
+    const db = await open()
+    const workspace = new SqliteWorkspaceRepository(db)
+    const groups = (names: string[]) => ({
+      groups: names.map((name) => ({ id: name, name, collapsed: false })),
+      accounts: [],
+      settings: DEFAULT_SETTINGS,
+      lastAccountId: null,
+      tabs: {},
+      initialized: true,
+    })
+    workspace.save(groups(['g1', 'g2']))
+    const store = await BookmarkStore.load(db, newId)
+    const work = store.addFolder({ parentId: null, title: 'Work', groupId: 'g1' })
+    const inside = store.add({ parentId: work.id, title: 'Inside', url: 'https://example.com/inside' })
+    const loose = store.add({ parentId: null, title: 'Loose', url: 'https://example.com/loose' })
+    const page = store.addPage({ title: 'Page', url: 'https://example.com/inside', groupId: 'g2' })
+    // The same address in another group is a new bookmark; in the same group it is found again.
+    expect(page.id).not.toBe(inside.id)
+    expect(store.addPage({ title: 'Again', url: 'https://example.com/inside', groupId: 'g1' }).id).toBe(inside.id)
+    store.setGroup([loose.id], 'g2')
+    expect(() => store.setGroup([inside.id], 'g2')).toThrow('Only bookmarks and folders on the bookmarks bar have a group.')
+    let restarted = await reopen(db)
+    expect(restarted.get(work.id)?.groupId).toBe('g1')
+    expect(restarted.get(loose.id)?.groupId).toBe('g2')
+    expect(restarted.get(inside.id)?.groupId).toBeUndefined()
+
+    // Deleting group g2: the database clears it, and the store does too.
+    const db2 = opened.at(-1) as AppDatabase
+    new SqliteWorkspaceRepository(db2).save(groups(['g1']))
+    restarted.retainGroups(new Set(['g1']))
+    expect([restarted.get(loose.id)?.groupId, restarted.get(page.id)?.groupId]).toEqual([undefined, undefined])
+    restarted = await reopen(db2)
+    expect([restarted.get(loose.id)?.groupId, restarted.get(page.id)?.groupId, restarted.get(work.id)?.groupId]).toEqual([
+      undefined,
+      undefined,
+      'g1',
+    ])
+
+    // Several at once: into the folder, in tree order; then deleted together.
+    restarted.moveMany([page.id, loose.id], work.id, 0)
+    expect(childrenOf(restarted.list(), work.id).map((node) => node.title)).toEqual(['Loose', 'Page', 'Inside'])
+    expect(restarted.removeMany([loose.id, page.id])).toBe(2)
+    restarted = await reopen(opened.at(-1) as AppDatabase)
+    expect(restarted.list().map((node) => node.title)).toEqual(['Work', 'Inside'])
   })
 
   it('changes nothing in memory when the database cannot be written', async () => {
@@ -210,5 +258,31 @@ describe('bookmark store', () => {
     })
     expect(store.get('bm-fixture-docs')?.icon).toBe(ICON)
     expect((await loadWorkspace(db)).accounts).toHaveLength(3)
+  })
+
+  it('upgrades bookmarks of 1.6/1.7 to no group, and opens a database of 1.8.0 with groups (synthetic fixtures)', async () => {
+    let legacy = new DatabaseSync(join(folder, 'application.db'))
+    legacy.exec(readFileSync(join(FIXTURES, 'database/schema-v3.sql'), 'utf8'))
+    legacy.close()
+    let db = await open()
+    expect((await BookmarkStore.load(db, newId)).list().some((node) => node.groupId !== undefined)).toBe(false)
+    db.close()
+    opened.splice(opened.indexOf(db), 1)
+    rmSync(join(folder, 'application.db'), { force: true })
+
+    legacy = new DatabaseSync(join(folder, 'application.db'))
+    legacy.exec(readFileSync(join(FIXTURES, 'database/schema-v4.sql'), 'utf8'))
+    legacy.close()
+    db = await open()
+    expect(db.schemaVersion).toBe(MIGRATIONS.length)
+    const store = await BookmarkStore.load(db, newId)
+    expect([store.get('bm-fixture-docs')?.groupId, store.get('bm-fixture-news')?.groupId, store.get('bm-fixture-empty')?.groupId]).toEqual([
+      'grp-social',
+      'grp-forum',
+      undefined,
+    ])
+    // A group deleted in the database leaves its bookmarks without a group.
+    db.sqlite.exec("DELETE FROM accounts WHERE group_id = 'grp-forum'; DELETE FROM groups WHERE id = 'grp-forum'")
+    expect(db.sqlite.prepare("SELECT group_id FROM bookmarks WHERE id = 'bm-fixture-news'").get()).toEqual({ group_id: null })
   })
 })

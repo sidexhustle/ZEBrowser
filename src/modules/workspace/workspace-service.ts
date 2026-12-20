@@ -450,6 +450,20 @@ export class WorkspaceService implements EngineEvents {
     this.commit({ persist: true })
   }
 
+  /**
+   * Closes the account's tabs left or right of a tab, nearest last so that Ctrl+Shift+T reopens the
+   * nearest first. The given tab is shown if the shown tab was among them.
+   */
+  closeTabsBeside(accountId: AccountId, tabId: TabId, side: 'left' | 'right'): void {
+    const session = this.requireSession(accountId)
+    const index = session.tabs.findIndex((tab) => tab.id === tabId)
+    if (index < 0) return
+    const closing = side === 'left' ? session.tabs.slice(0, index) : session.tabs.slice(index + 1).reverse()
+    const shownClosed = closing.some((tab) => tab.id === session.activeTabId)
+    for (const tab of closing) this.closeTab(accountId, tab.id)
+    if (shownClosed) this.selectTab(accountId, tabId)
+  }
+
   reopenClosedTab(accountId: AccountId): void {
     const session = this.requireSession(accountId)
     const [closed, ...rest] = session.closedTabs

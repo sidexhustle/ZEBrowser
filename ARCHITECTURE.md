@@ -177,7 +177,7 @@ sequenceDiagram
   directly below the original) → the handler saves the workspace and `PermissionStore.copyAccount`
   copies the remembered answers in one transaction, before any page of the copy can ask. The copy's
   partition `persist:<new id>` starts empty (signed out); saved passwords and tabs stay with the original.
-- **Bookmarks** (shared by all accounts, desktop app only): `BookmarkStore`
+- **Bookmarks** (per account group, desktop app only): `BookmarkStore`
   (`src/infrastructure/persistence/bookmark-store.ts`) keeps the tree in memory and writes each
   change in one transaction (rules in `src/core/domain/bookmarks.ts`); `StatePublisher` sends
   `AppState.bookmarks` to a window only when the bookmark revision changed for it (tab windows get
@@ -188,6 +188,13 @@ sequenceDiagram
   export format, a tolerant reader without an HTML engine, Chrome's placement rules) and
   `BookmarkFiles` (`src/infrastructure/bookmarks/`, native dialogs). Ctrl+D, Ctrl+Shift+B and
   Ctrl+Shift+O act in the main window only; `ViewEngine` leaves them to pages of tab windows.
+  Groups: items directly on the bar carry `groupId` (`group_id` → `groups`, set null when the group is
+  deleted; `BookmarkStore.retainGroups` follows config changes); `groupOf`/`barItems`/`findInGroup`
+  decide what a bar and the star show (tab windows: their account's group). Settings › Bookmarks
+  selects several items and moves them with native drag and drop (`bookmarks:moveMany`, pure
+  `moveNodes`) or deletes them (`bookmarks:deleteMany`); `bookmarks:setGroup`. Imports go into a new
+  folder "Imported" without a group (`placeImport`). `bookmarks:openAll` opens a folder's direct
+  links as tabs of the active account; `tab:closeSide` → `WorkspaceService.closeTabsBeside`.
   Bookmarks without an icon get the website icon of their page: the main window's UI
   (`useBookmarkPageIcons`) watches all tabs in the state and sends `bookmarks:pageIcon` once per
   address and icon; `ViewEngine` clears a tab's icon when it moves to another origin.
@@ -280,7 +287,7 @@ Senders are the main window's interface or a tab window's (which may only send
 | Accounts | `account:select`, `account:add`, `account:duplicate`, `account:update`, `account:delete`, `account:move`, `account:moveToGroup`, `account:sleep`, `account:sleepAllBackground`, `account:markRead`, `account:clearData` |
 | Groups | `group:add`, `group:rename`, `group:toggle`, `group:move`, `group:delete` |
 | Settings | `settings:update` |
-| Tabs | `tab:select`, `tab:open`, `tab:close`, `tab:reopen`, `tab:navigate`, `tab:back`, `tab:forward`, `tab:reload`, `tab:stop`, `tab:home` |
+| Tabs | `tab:select`, `tab:open`, `tab:close`, `tab:closeSide` (left or right of a tab), `tab:reopen`, `tab:navigate`, `tab:back`, `tab:forward`, `tab:reload`, `tab:stop`, `tab:home` |
 | Tab windows | `tab:openWindow`, `tab:returnToMainWindow`, `tab:focusWindow` |
 | Page area | `view:layout`, `view:focusPage`, `find:query`, `find:stop`, `zoom:change`, `window:toggleFullscreen`, `window:close` (tab windows: Ctrl+W, like the X button) |
 | Prompts | `prompt:respond`, `permissions:revoke` |
@@ -288,7 +295,7 @@ Senders are the main window's interface or a tab window's (which may only send
 | Backup | `backup:export` (optionally with protected saved passwords), `backup:chooseImport`, `backup:applyImport` (file password or skip; restore permissions or not) |
 | Images | `image:download` (main window: an image the user pasted the link of) |
 | Saved passwords | `logins:fill`, `logins:saveFromPage` (only the page shown in the sender's window: the active tab of the active account, or a tab window's own tab), `logins:delete`, `logins:reveal` (Show/Copy in the main window's UI) |
-| Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update` (also the icon), `bookmarks:pageIcon`, `bookmarks:move`, `bookmarks:delete`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
+| Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update` (also the icon), `bookmarks:pageIcon`, `bookmarks:move`, `bookmarks:moveMany`, `bookmarks:delete`, `bookmarks:deleteMany`, `bookmarks:setGroup`, `bookmarks:openAll`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
 | Other | `adblock:update`, `app:openDataFolder`, `app:createDesktopShortcut` (portable Windows build), `performance:memory` |
 | Windows notifications | `notifications:enableWindows`, `notifications:disableWindows` |
 | Manual updates | `updates:check`, `updates:install`, `updates:openRelease` |

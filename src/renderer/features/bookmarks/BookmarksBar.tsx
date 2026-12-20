@@ -1,6 +1,6 @@
 import { Bookmark, ChevronsRight, Folder, FolderPlus, Globe, Pencil, Plus, SquareArrowOutUpRight, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { bookmarkLabel, bookmarkUrl, childrenOf, type BookmarkNode } from '@core/domain/bookmarks'
+import { barItems, bookmarkLabel, bookmarkUrl, childrenOf, type BookmarkNode } from '@core/domain/bookmarks'
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
@@ -25,7 +25,7 @@ import { useBrowserState } from '@/platform/browser-state'
 import { useFixedPageTarget, usePageTarget } from '@/state/page-target'
 import { useUi } from '@/state/ui-store'
 import { useWorkspace } from '@/state/workspace-store'
-import { deleteBookmark, importBookmarks, openBookmark, wantsNewTab } from './bookmark-actions'
+import { bookmarkCommand, deleteBookmark, importBookmarks, openBookmark, wantsNewTab } from './bookmark-actions'
 
 const ITEM = 'flex h-6 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-label text-fg-muted hover:bg-hover hover:text-fg'
 
@@ -44,7 +44,9 @@ export function BookmarksBar() {
   const editable = useFixedPageTarget() === null
   const shown = useWorkspace((state) => state.settings.bookmarksBar)
   const nodes = useBrowserState((state) => state.bookmarks)
-  const items = useMemo(() => childrenOf(nodes, null), [nodes])
+  // Only the bookmarks of the group of the account this bar belongs to.
+  const groupId = usePageTarget().account?.groupId ?? null
+  const items = useMemo(() => barItems(nodes, groupId), [nodes, groupId])
   const rowRef = useRef<HTMLDivElement>(null)
   const [fitting, setFitting] = useState(items.length)
 
@@ -78,7 +80,7 @@ export function BookmarksBar() {
     >
       <div ref={rowRef} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
         {items.length === 0 ? (
-          <EmptyBar editable={editable} />
+          <EmptyBar editable={editable} others={nodes.length > 0} groupId={groupId} />
         ) : (
           items.map((node, index) => <BarItem key={node.id} node={node} nodes={nodes} hidden={index >= fitting} editable={editable} />)
         )}
@@ -118,7 +120,27 @@ export function BookmarksBar() {
   )
 }
 
-function EmptyBar({ editable }: { editable: boolean }) {
+function EmptyBar({ editable, others, groupId }: { editable: boolean; others: boolean; groupId: string | null }) {
+  const group = useWorkspace((state) => state.groups.find((item) => item.id === groupId)?.name)
+  if (others) {
+    return (
+      <>
+        <span className="truncate px-1.5 text-caption text-fg-subtle">
+          No bookmarks for {group ? `the group “${group}”` : 'this group'} yet: bookmark a page with the star, or give bookmarks this group
+          in Settings › Bookmarks.
+        </span>
+        {editable && (
+          <button
+            type="button"
+            className="shrink-0 rounded-md px-1.5 text-caption text-primary hover:underline"
+            onClick={() => useUi.getState().openSettings('bookmarks')}
+          >
+            Bookmark manager
+          </button>
+        )}
+      </>
+    )
+  }
   return (
     <>
       <span className="truncate px-1.5 text-caption text-fg-subtle">
@@ -222,6 +244,7 @@ function ItemMenu({ node, children }: { node: BookmarkNode; children: ReactNode 
   const nodes = useBrowserState((state) => state.bookmarks)
   const { setBookmarkDialog } = useUi.getState()
   const index = childrenOf(nodes, node.parentId).findIndex((item) => item.id === node.id)
+  const links = node.kind === 'folder' ? childrenOf(nodes, node.id).filter((item) => item.kind === 'link').length : 0
   return (
     <ContextMenu>
       {/* The bar's own menu must not open as well. */}
@@ -229,6 +252,14 @@ function ItemMenu({ node, children }: { node: BookmarkNode; children: ReactNode 
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-60">
+        {node.kind === 'folder' && (
+          <>
+            <ContextMenuItem disabled={links === 0} onSelect={() => void bookmarkCommand('bookmarks:openAll', { bookmarkId: node.id })}>
+              <SquareArrowOutUpRight /> Open all{links > 0 ? ` (${links})` : ''}
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
         {node.kind === 'link' && (
           <>
             <ContextMenuItem onSelect={() => openBookmark(node.id, true)}>
@@ -254,15 +285,17 @@ function ItemMenu({ node, children }: { node: BookmarkNode; children: ReactNode 
 
 /** "Add bookmark…" (with the current page) and "Add folder…" at a place in a folder. */
 function AddItems({ parentId, index }: { parentId: string | null; index?: number }) {
-  const { tab } = usePageTarget()
+  const { tab, account } = usePageTarget()
   const { setBookmarkDialog } = useUi.getState()
   const page = tab && bookmarkUrl(tab.url) ? { title: tab.title, url: tab.url } : {}
+  // Added on this bar: in the group of this bar.
+  const groupId = account?.groupId ?? null
   return (
     <>
-      <ContextMenuItem onSelect={() => setBookmarkDialog({ mode: 'add-link', parentId, index, ...page })}>
+      <ContextMenuItem onSelect={() => setBookmarkDialog({ mode: 'add-link', parentId, index, groupId, ...page })}>
         <Plus /> Add bookmark…
       </ContextMenuItem>
-      <ContextMenuItem onSelect={() => setBookmarkDialog({ mode: 'add-folder', parentId, index })}>
+      <ContextMenuItem onSelect={() => setBookmarkDialog({ mode: 'add-folder', parentId, index, groupId })}>
         <FolderPlus /> Add folder…
       </ContextMenuItem>
     </>

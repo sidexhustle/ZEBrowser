@@ -61,10 +61,12 @@ test('bookmark icons: the website icon once the page is opened, or an image from
 }) => {
   await ze.addAccount('Account A', '/links?acct=A')
   await ze.page('/links?acct=A')
-  await ze.ui.evaluate(
-    async (url) => (window as typeof window & { ze: ZeBridge }).ze.invoke('bookmarks:add', { parentId: null, title: 'Account', url }),
-    site.url('/account?acct=A'),
-  )
+  await ze.ui.evaluate(async (url) => {
+    const api = (window as typeof window & { ze: ZeBridge }).ze
+    const state = await api.invoke('state:get', {})
+    // On the bar of the account's group.
+    await api.invoke('bookmarks:add', { parentId: null, title: 'Account', url, groupId: state.config!.accounts[0].groupId })
+  }, site.url('/account?acct=A'))
   // Checked on the bar the user sees (reading the state from the test would count as delivered to the UI).
   const icon = () => ze.ui.getByTestId('bookmarks-bar').getByRole('button', { name: 'Account', exact: true }).locator('img')
   await expect(ze.ui.getByTestId('bookmarks-bar').getByRole('button', { name: 'Account', exact: true })).toBeVisible()
