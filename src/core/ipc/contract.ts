@@ -9,6 +9,7 @@ import {
   type WorkspaceConfig,
 } from '../domain/types'
 import { BACKUP_LIMITS } from '../domain/backup'
+import { BOOKMARK_LIMITS, type BookmarkNode } from '../domain/bookmarks'
 import type { SavedLoginInfo } from '../domain/logins'
 import type { ShortcutIntent } from '../shortcuts'
 import type { DesktopNotificationStatus } from './notifications'
@@ -67,6 +68,7 @@ const settingsPatch = z
     theme: z.enum(['dark', 'light']),
     sidebarWidth: z.number().int().min(SIDEBAR_WIDTH.min).max(SIDEBAR_WIDTH.max),
     savePasswords: z.boolean(),
+    bookmarksBar: z.boolean(),
   })
   .partial()
 
@@ -78,6 +80,8 @@ const rect = z.object({
 })
 
 const empty = z.object({}).strict()
+const bookmarkTitle = text(1000)
+const bookmarkIndex = z.number().int().min(0).max(BOOKMARK_LIMITS.nodes)
 
 export const commandSchemas = {
   'state:get': empty,
@@ -105,6 +109,30 @@ export const commandSchemas = {
   }),
 
   'settings:update': z.object({ patch: settingsPatch }),
+
+  /** Bookmarks shared by all accounts (main window only; see `bookmarks:open`). Folder null: the bookmarks bar. */
+  'bookmarks:add': z.object({
+    parentId: id.nullable(),
+    title: bookmarkTitle,
+    url: text(BACKUP_LIMITS.urlLength),
+    index: bookmarkIndex.optional(),
+  }),
+  'bookmarks:addFolder': z.object({ parentId: id.nullable(), title: bookmarkTitle, index: bookmarkIndex.optional() }),
+  /** Bookmarks the page of a tab, once per address; `icon` is its website icon made small by the UI. */
+  'bookmarks:addTab': tabRef.extend({ icon: text(BOOKMARK_LIMITS.iconChars).optional() }),
+  'bookmarks:update': z.object({ bookmarkId: id, title: bookmarkTitle.optional(), url: text(BACKUP_LIMITS.urlLength).optional() }),
+  /** `index`: the position among the folder's items once the item has been taken out of its old place. */
+  'bookmarks:move': z.object({ bookmarkId: id, parentId: id.nullable(), index: bookmarkIndex }),
+  'bookmarks:delete': z.object({ bookmarkId: id }),
+  /**
+   * Opens a bookmark in the page shown in the sender's window (a tab window: its own tab) or, with
+   * `newTab`, in a new background tab of the current account. The main process reads the address.
+   */
+  'bookmarks:open': z.object({ bookmarkId: id, newTab: z.boolean().optional() }),
+  /** Adds the bookmarks of a bookmarks HTML file (Chrome, Edge, …) the user chooses, placed like Chrome does. */
+  'bookmarks:import': empty,
+  /** Saves all bookmarks as a bookmarks HTML file in the format of Chrome's export (Chrome and Edge import it). */
+  'bookmarks:export': empty,
 
   'tab:select': tabRef,
   'tab:open': z.object({ accountId: id, url: text(BACKUP_LIMITS.urlLength).optional(), background: z.boolean().optional() }),
@@ -194,6 +222,7 @@ export const TAB_WINDOW_COMMANDS: ReadonlySet<CommandName> = new Set<CommandName
   'prompt:respond',
   'logins:fill',
   'logins:saveFromPage',
+  'bookmarks:open',
 ])
 /** What the UI sends. */
 export type CommandPayload<C extends CommandName> = z.input<(typeof commandSchemas)[C]>
@@ -224,6 +253,13 @@ interface CommandResults {
   'account:add': { accountId: string }
   'account:duplicate': { accountId: string }
   'group:add': { groupId: string }
+  'bookmarks:add': { bookmarkId: string }
+  'bookmarks:addFolder': { bookmarkId: string }
+  /** `added` is false when the address was already bookmarked (that bookmark is returned). */
+  'bookmarks:addTab': { bookmarkId: string; added: boolean }
+  'bookmarks:delete': { removed: number }
+  'bookmarks:import': BookmarkImportResult
+  'bookmarks:export': { status: 'saved' | 'cancelled'; fileName?: string; bookmarks?: number }
   'backup:export': { status: 'saved' | 'cancelled'; fileName?: string; passwords?: number; unreadablePasswords?: number }
   'backup:chooseImport': ImportChoice
   'backup:applyImport': { status: 'imported'; passwordsAdded: number; passwordsKept: number }
@@ -234,6 +270,21 @@ interface CommandResults {
   'app:createDesktopShortcut': { fileName: string }
 }
 export type CommandResult<C extends CommandName> = C extends keyof CommandResults ? CommandResults[C] : void
+
+/** Result of importing a bookmarks file. */
+export type BookmarkImportResult =
+  | { status: 'cancelled' }
+  | {
+      status: 'imported'
+      fileName: string
+      bookmarks: number
+      folders: number
+      /** Entries that are not web addresses the app can open. */
+      skipped: number
+      /** Whether items went directly onto the bookmarks bar, and the new folder that received the others. */
+      onBar: boolean
+      folder: string | null
+    }
 
 /** Memory used by the app right now, measured on request (Settings › Performance). */
 export interface MemoryUsage {
@@ -325,6 +376,8 @@ export interface AppState {
   permissions: PermissionDecision[]
   /** Saved passwords without the passwords themselves. */
   logins: SavedLoginInfo[]
+  /** Bookmarks shared by all accounts; omitted when unchanged since the previous state sent. */
+  bookmarks?: BookmarkNode[]
   /** Tabs whose page shows a sign-in form. */
   loginFormTabs: string[]
   /** Find in the page shown in the receiving window. */

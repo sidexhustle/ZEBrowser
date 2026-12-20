@@ -1,17 +1,8 @@
+import { shortenText } from './text'
 import { ACCOUNT_COLORS, ACCOUNT_NAME_MAX, type Account, type AccountColor, type AccountId } from './types'
 
 /** " (copy)" or " (copy 2)" at the end of the name of a duplicated account. */
 export const COPY_SUFFIX = /\s+\(copy(?:\s+\p{N}{1,4})?\)$/iu
-
-/** At most `max` UTF-16 units of `text` (the unit names are measured in), never half a character. */
-function shorten(text: string, max: number): string {
-  let result = ''
-  for (const char of text) {
-    if (result.length + char.length > max) break
-    result += char
-  }
-  return result
-}
 
 /**
  * Name of a copy: "Shop" → "Shop (copy)", or "Shop (copy 2)", "Shop (copy 3)" … when that name is
@@ -24,7 +15,7 @@ export function copyName(name: string, takenNames: readonly string[], max = ACCO
   const taken = new Set(takenNames.map((item) => item.trim().toLocaleLowerCase()))
   for (let number = 1; ; number += 1) {
     const suffix = number === 1 ? ' (copy)' : ` (copy ${number})`
-    const candidate = `${shorten(base, max - suffix.length).trimEnd()}${suffix}`.trim()
+    const candidate = `${shortenText(base, max - suffix.length).trimEnd()}${suffix}`.trim()
     if (!taken.has(candidate.toLocaleLowerCase())) return candidate
   }
 }

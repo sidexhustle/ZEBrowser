@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { BookmarkNode } from '@core/domain/bookmarks'
 import type { SavedLoginInfo } from '@core/domain/logins'
 import type { AdblockState, AppInfo, DownloadInfo, FindState, PageSnapshot, PermissionDecision, PromptInfo } from '@core/ipc/contract'
 import type { DesktopNotificationStatus } from '@core/ipc/notifications'
@@ -12,6 +13,8 @@ export interface BrowserState {
   /** Saved passwords (without the passwords) and the tabs that show a sign-in form. */
   logins: SavedLoginInfo[]
   loginFormTabs: string[]
+  /** Bookmarks shared by all accounts, in display order within each folder. */
+  bookmarks: BookmarkNode[]
   find: FindState | null
   /** Find bar opened by the user (it may have no query yet). */
   findOpen: boolean
@@ -31,6 +34,7 @@ export const useBrowserState = create<BrowserState>()(() => ({
   permissions: [],
   logins: [],
   loginFormTabs: [],
+  bookmarks: [],
   find: null,
   findOpen: false,
   zoomPercent: 100,

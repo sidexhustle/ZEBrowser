@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { BookmarkStar } from '@/features/bookmarks/BookmarkStar'
 import { cn } from '@/lib/utils'
 import { isMockMode } from '@/platform/bridge'
 import { useBrowserState } from '@/platform/browser-state'
@@ -167,6 +168,7 @@ export function AddressField({ className }: { className?: string }) {
           MOCK
         </span>
       )}
+      <BookmarkStar />
     </div>
   )
 }

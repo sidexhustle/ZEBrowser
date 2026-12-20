@@ -200,6 +200,10 @@ test('settings: unsaved changes are not lost silently', async ({ page }) => {
   await page.getByRole('button', { name: 'Appearance' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('Discard unsaved changes?')
   await page.getByRole('button', { name: 'Keep editing' }).click()
+  // The bookmarks shortcut does not switch away from a form being edited either.
+  await page.getByLabel('Account name').press('Control+Shift+O')
+  await expect(page.getByText('Save or discard your changes first.')).toBeVisible()
+  await expect(page.getByLabel('Account name')).toHaveValue('Personal (renamed)')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('You have unsaved changes')).toHaveCount(0)
   await page.getByRole('button', { name: 'Close settings' }).click()

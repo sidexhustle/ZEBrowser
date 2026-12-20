@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { BookmarksBar } from '@/features/bookmarks/BookmarksBar'
 import { FindBar } from '@/features/browser/FindBar'
 import { PromptBar } from '@/features/browser/PromptBar'
 import { TabWindowToolbar } from '@/features/browser/TabWindowToolbar'
@@ -15,8 +16,8 @@ import { useWorkspace } from '@/state/workspace-store'
 import { executeTabWindowIntent, useTabWindowShortcuts } from './tab-window-intents'
 
 /**
- * A tab shown in its own window (for example on a second monitor): one toolbar row, the find and
- * question bars of its page, and the page itself. It receives only the state of its own tab.
+ * A tab shown in its own window (for example on a second monitor): one toolbar row, the bookmarks
+ * bar, the find and question bars of its page, and the page itself. It receives only the state of its own tab.
  */
 export function TabWindowApp({ tabId }: { tabId: string }) {
   const ready = useWorkspace((state) => state.ready)
@@ -69,6 +70,7 @@ function TabWindowShell() {
   return (
     <div className="flex h-full flex-col" data-testid="tab-window">
       <TabWindowToolbar />
+      <BookmarksBar />
       <FindBar />
       <PromptBar />
       <NoticeBar />

@@ -17,7 +17,7 @@ import { clampPopupBounds, popupFeatureBounds } from '@core/domain/popup-bounds'
 import type { AccountId, BrowserTab, ClearDataScope, TabId } from '@core/domain/types'
 import type { SavedTabWindow, WindowPlacement } from '@core/domain/window-placement'
 import type { FindState, PageSnapshot } from '@core/ipc/contract'
-import { isReservedInPage, matchShortcut, type ShortcutIntent } from '@core/shortcuts'
+import { isMainWindowOnly, isReservedInPage, matchShortcut, type ShortcutIntent } from '@core/shortcuts'
 import type { AccountActivity, BrowserEngine, EngineEvents, TabSeed, TabWindowOptions } from '@modules/workspace/ports'
 import { redactUrl, type Logger } from '../platform/logger'
 import type { AccountSessions } from './account-sessions'
@@ -800,8 +800,11 @@ export class ViewEngine implements BrowserEngine {
   private onInput(page: Page, event: Electron.Event, input: Input): void {
     if (input.type !== 'keyDown') return
     const intent = matchShortcut({ key: input.key, ctrl: input.control, alt: input.alt, shift: input.shift, meta: input.meta })
-    if (intent && isReservedInPage(intent)) {
+    // Bookmark shortcuts belong to the main window; in a tab window the page gets the key.
+    if (intent && isReservedInPage(intent) && (page.host === this.main || !isMainWindowOnly(intent))) {
       event.preventDefault()
+      // Holding Ctrl+D must not bookmark the page again and again.
+      if (input.isAutoRepeat && intent.type === 'bookmark-page') return
       this.deps.onIntent(intent, page.host.ui)
     } else if (input.key === 'Escape' && page.host.find) {
       event.preventDefault()

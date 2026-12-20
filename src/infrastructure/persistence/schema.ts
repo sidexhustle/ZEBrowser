@@ -1,5 +1,5 @@
 import type { AccountAvatar } from '@core/domain/types'
-import { integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 /**
  * Application database (data/application.db). Holds configuration and saved passwords (encrypted
@@ -100,4 +100,25 @@ export const savedLogins = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (table) => [uniqueIndex('saved_logins_account_origin_username').on(table.accountId, table.origin, table.username)],
+)
+
+/**
+ * Bookmarks and folders shared by all accounts. `parent_id` is the folder (null: directly on the
+ * bookmarks bar) and `position` orders the items of one folder; deleting a folder deletes its contents.
+ */
+export const bookmarks = sqliteTable(
+  'bookmarks',
+  {
+    id: text('id').primaryKey(),
+    parentId: text('parent_id').references((): AnySQLiteColumn => bookmarks.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    /** `link` or `folder`. */
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    url: text('url'),
+    /** Small PNG image as a data: URL. */
+    icon: text('icon'),
+    addedAt: integer('added_at').notNull(),
+  },
+  (table) => [index('bookmarks_parent_position').on(table.parentId, table.position)],
 )

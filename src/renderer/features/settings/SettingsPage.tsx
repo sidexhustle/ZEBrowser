@@ -1,4 +1,19 @@
-import { Bell, Command, DatabaseBackup, Gauge, Info, KeyRound, KeySquare, Layers, Palette, Settings2, Shield, Users, X } from 'lucide-react'
+import {
+  Bell,
+  Bookmark,
+  Command,
+  DatabaseBackup,
+  Gauge,
+  Info,
+  KeyRound,
+  KeySquare,
+  Layers,
+  Palette,
+  Settings2,
+  Shield,
+  Users,
+  X,
+} from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
 import {
   AlertDialog,
@@ -18,6 +33,7 @@ import { useOverlay } from '@/state/overlay'
 import { useUi, type SettingsSection } from '@/state/ui-store'
 import { AccountsSection } from './sections/AccountsSection'
 import { BackupSection } from './sections/BackupSection'
+import { BookmarksSection } from './sections/BookmarksSection'
 import { PasswordsSection, PermissionsSection } from './sections/DesktopSections'
 import { GroupsSection } from './sections/GroupsSection'
 import {
@@ -39,6 +55,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: ComponentType<{ clas
   { id: 'privacy', label: 'Privacy and adblocking', icon: Shield, render: PrivacySection },
   { id: 'permissions', label: 'Website permissions', icon: KeyRound, render: PermissionsSection },
   { id: 'passwords', label: 'Passwords', icon: KeySquare, render: PasswordsSection },
+  { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, render: BookmarksSection },
   { id: 'notifications', label: 'Notifications', icon: Bell, render: NotificationsSection },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: Command, render: ShortcutsSection },
   { id: 'backup', label: 'Backup and restore', icon: DatabaseBackup, render: BackupSection },

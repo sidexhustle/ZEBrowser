@@ -1,7 +1,7 @@
 # Development handoff
 
 Concise state for the next agent or developer. Update at every meaningful checkpoint.
-Last update: 2026-12-20, v1.5.0 (duplicate account).
+Last update: 2026-12-20, v1.6.0 (bookmarks).
 
 ## Where things are
 
@@ -18,7 +18,21 @@ Last update: 2026-12-20, v1.5.0 (duplicate account).
 
 ## Current phase
 
-**v1.5.0 (current)** — *Duplicate account* (#96, OpenSpec `add-account-duplicate`): right-click an
+**v1.6.0 (current)** — *Bookmarks* shared by all accounts (#99 → #100 bar, #101 Chrome/Edge files;
+OpenSpec `add-bookmarks`). Data: table `bookmarks` (schema 3, fixture `schema-v3.sql`),
+`BookmarkStore` (write-through, one transaction per change, memory after commit, triggers automatic
+copies). Rules: `src/core/domain/bookmarks.ts` (limits: 10,000 nodes, 32 levels, PNG icons ≤ 4 KB /
+64 px / 2 MB total), files: `bookmark-html.ts` (Chrome's export layout; tolerant single-pass
+reader that must stay linear on any input, since it runs in the main process; Chrome's three
+placement rules verified against Chromium 159 `profile_writer.cc`; ZE keeps empty folders and
+escapes `&` in `HREF`, which Chrome decodes). `bookmarks:open` sends only the id; the main process
+picks the tab (tab windows: their own). Ctrl+D/Ctrl+Shift+B/Ctrl+Shift+O are main-window only.
+Not done (ideas #102–#105): bookmarks in configuration backups, drag and drop, direct import from
+installed browsers, icons for bookmarks without one. A real Chrome/Edge import of a ZE export was
+not automated (headless Edge skips `--import-from-file`); the format is checked against Chromium's
+source in unit tests.
+
+**v1.5.0** — *Duplicate account* (#96, OpenSpec `add-account-duplicate`): right-click an
 account → *Duplicate account*. Rules in `src/core/domain/account-copy.ts` (name "… (copy N)" within
 `ACCOUNT_NAME_MAX` = 60, the next colour its group does not use, placed directly below the
 original); `WorkspaceService.duplicateAccount` shares `openNewAccount` with `addAccount`; the
@@ -84,7 +98,7 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 ## How to continue
 
 - New owner requests arrive as GitHub Issues (often only a title): triage them (AGENTS.md § 5).
-- Next version: set `package.json` to `1.6.0-dev` on `develop` when the first change lands, add
+- Next version: set `package.json` to `1.7.0-dev` on `develop` when the first change lands, add
   entries under `[Unreleased]` in CHANGELOG, and release it with the **Release checklist** in
   docs/releases/README.md (every change the owner notices is released once merged).
 - Keep `docs/security/dependencies.md` current when dependencies change; repeat a security review

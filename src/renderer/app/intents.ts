@@ -1,4 +1,5 @@
 import type { ShortcutIntent } from '@core/shortcuts'
+import { BOOKMARK_PAGE_EVENT } from '@/features/bookmarks/bookmark-actions'
 import { FOCUS_ADDRESS_EVENT } from '@/features/browser/BrowserControls'
 import { openFindBar } from '@/features/browser/FindBar'
 import { bridge } from '@/platform/bridge'
@@ -24,7 +25,8 @@ export function executeIntent(intent: ShortcutIntent): boolean {
     }
     return true
   }
-  if (ui.accountDialog || ui.deleteAccountId || ui.clearDataAccountId || ui.deleteGroupId) return false
+  if (ui.accountDialog || ui.deleteAccountId || ui.clearDataAccountId || ui.deleteGroupId || ui.bookmarkDialog || ui.deleteBookmarkId)
+    return false
   if (intent.type === 'settings') {
     ui.openSettings()
     return true
@@ -32,6 +34,16 @@ export function executeIntent(intent: ShortcutIntent): boolean {
   if (intent.type === 'toggle-fullscreen') {
     void bridge?.invoke('window:toggleFullscreen', {})
     return Boolean(bridge)
+  }
+  if (intent.type === 'bookmark-manager') {
+    // Switching the settings section would discard a form being edited there.
+    if (ui.hasUnsavedChanges) ui.toast('Save or discard your changes first.')
+    else ui.openSettings('bookmarks')
+    return true
+  }
+  if (intent.type === 'toggle-bookmarks-bar') {
+    ws.updateSettings({ bookmarksBar: !ws.settings.bookmarksBar })
+    return true
   }
   if (ui.settingsOpen) return false
 
@@ -86,6 +98,10 @@ export function executeIntent(intent: ShortcutIntent): boolean {
     case 'zoom':
       if (!bridge) return false
       void bridge.invoke('zoom:change', { action: intent.action })
+      return true
+    case 'bookmark-page':
+      if (!bridge || !tabId) return false
+      window.dispatchEvent(new Event(BOOKMARK_PAGE_EVENT))
       return true
     default:
       break
