@@ -24,9 +24,14 @@ new history starting at 1.4.1, issues #1–#88 imported as closed records in the
 accounts saved with a site id that is no longer known are re-identified from their address when
 loaded (`currentSiteId`). Demo and test data are neutral and in English. Installations older than
 1.4.1 look for updates in the previous location: they update once by hand (ZIP onto `Update.bat`).
-**Open:** the GitHub Project was not recreated yet — `gh` lacked the `project` scope during the move.
-When the owner has run `gh auth refresh -h github.com -s project` (in the agent's environment),
-create it as described in AGENTS.md § 3 "If the project does not exist" and add issues #1–#89.
+**Open after the move (owner steps):**
+- The GitHub Project was not recreated yet — `gh` lacked the `project` scope during the move. When
+  the owner has run `gh auth refresh -h github.com -s project` (in the agent's environment), create
+  it as described in AGENTS.md § 3 "If the project does not exist" and add issues #1–#89.
+- The wiki does not exist yet: GitHub creates it only when a first page is saved in the web
+  interface (*Wiki → Create the first page → Save page*). The prepared pages (*Home* and
+  *ZE Browser* for 1.4.1) are in the local Git repository `C:\dev\ZEBrowser.wiki`; once the wiki
+  exists, publish them from that folder with `git push --force origin master`.
 
 **v1.4.0** — tabs in their own windows (#86, OpenSpec `add-tab-windows`, decision 0015):
 right-click a tab → *Move to new window*; the page moves without reloading, the tab window has its
