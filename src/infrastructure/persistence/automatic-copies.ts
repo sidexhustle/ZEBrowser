@@ -63,6 +63,12 @@ export class AutomaticCopies {
     return this.copyIfPending()
   }
 
+  /** Makes a copy now (for example before a configuration import replaces data) and waits for it. */
+  copyNow(): Promise<void> {
+    this.pending = true
+    return this.flush()
+  }
+
   private copyIfPending(): Promise<void> {
     this.chain = this.chain.then(async () => {
       if (!this.pending) return

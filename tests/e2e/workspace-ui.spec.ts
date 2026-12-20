@@ -126,7 +126,7 @@ test('an uploaded picture becomes the account avatar', async ({ ze }) => {
   await ze.ui.getByRole('menuitem', { name: 'Edit account…' }).click()
   const dialog = ze.ui.getByRole('dialog')
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'picture.png', mimeType: 'image/png', buffer: PICTURE })
-  await expect(dialog.getByText('Uploaded image (stored only on this computer).')).toBeVisible()
+  await expect(dialog.getByText('Your image (stored only on this computer).')).toBeVisible()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(ze.accountRow('Account A').locator('img').first()).toHaveAttribute('src', /^data:image\/webp;base64,/u)
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { accountCopy, copyName, nextFreeColor } from '@core/domain/account-copy'
-import { createBackup, parseBackup } from '@core/domain/backup'
+import { backupBookmarks, BACKUP_LIMITS, createBackup, parseBackup } from '@core/domain/backup'
+import type { BookmarkNode } from '@core/domain/bookmarks'
 import { splitNameForTruncation } from '@core/domain/identity'
 import { insertAccountAfter } from '@core/domain/ordering'
 import { normalizeSettings } from '@core/domain/settings'
@@ -43,6 +44,101 @@ describe('configuration backup format', () => {
     expect(result.config).toEqual(config)
     // No session data, and no saved passwords unless they were included (then only encrypted).
     expect(text).not.toMatch(/"(cookies?|sessions?|tokens?|passwords?)"\s*:/iu)
+  })
+
+  it('carries bookmarks with icons, open tabs and website permissions, checked like everything the app keeps', () => {
+    const icon =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR42mOQq7jznxLMMGrAqAGjBgwXAwBS3HEfXnXoBQAAAABJRU5ErkJggg=='
+    const nodes: BookmarkNode[] = [
+      { id: 'a', parentId: null, kind: 'link', title: 'Docs', url: 'https://docs.example/', icon, addedAt: 1 },
+      { id: 'f', parentId: null, kind: 'folder', title: 'News', addedAt: 2 },
+      { id: 'b', parentId: 'f', kind: 'link', title: 'Paper', url: 'https://news.example/', addedAt: 3 },
+    ]
+    const bookmarks = backupBookmarks(nodes)
+    expect(bookmarks).toEqual([
+      { title: 'Docs', url: 'https://docs.example/', icon, addedAt: 1 },
+      { title: 'News', addedAt: 2, children: [{ title: 'Paper', url: 'https://news.example/', addedAt: 3 }] },
+    ])
+    const file = createBackup(config, new Date(0), undefined, {
+      bookmarks: [...bookmarks, { title: 'Script', url: 'javascript:alert(1)' }],
+      tabs: {
+        'acc-1': {
+          tabs: [
+            { url: 'https://linkedin.com/feed', title: 'Feed' },
+            { url: 'file:///C:/secret.txt', title: 'File' },
+            { url: 'https://user:pw@linkedin.com/', title: 'With password' },
+            { url: 'https://linkedin.com/jobs', title: 'Jobs' },
+          ],
+          active: 3,
+        },
+        'acc-unknown': { tabs: [{ url: 'https://example.com/', title: 'x' }], active: 0 },
+      },
+      permissions: [
+        { accountId: 'acc-1', origin: 'https://meet.example', permission: 'media:video', allow: true },
+        { accountId: 'acc-1', origin: 'https://meet.example', permission: 'media:video', allow: false },
+        { accountId: 'acc-1', origin: 'https://meet.example/', permission: 'geolocation', allow: true },
+        { accountId: 'acc-1', origin: 'http://meet.example', permission: 'geolocation', allow: true },
+        { accountId: 'acc-1', origin: 'https://meet.example', permission: 'usb', allow: true },
+        { accountId: 'acc-x', origin: 'https://meet.example', permission: 'notifications', allow: true },
+      ],
+    })
+    const result = parseBackup(JSON.stringify(file))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.content.bookmarkCount).toBe(3)
+    expect(result.content.bookmarks).toEqual([
+      { kind: 'link', title: 'Docs', url: 'https://docs.example/', icon, addedAt: 1 },
+      {
+        kind: 'folder',
+        title: 'News',
+        addedAt: 2,
+        toolbar: false,
+        children: [{ kind: 'link', title: 'Paper', url: 'https://news.example/', addedAt: 3 }],
+      },
+    ])
+    expect(result.content.tabs).toEqual({
+      'acc-1': {
+        tabs: [
+          { url: 'https://linkedin.com/feed', title: 'Feed' },
+          { url: 'https://linkedin.com/jobs', title: 'Jobs' },
+        ],
+        active: 1,
+      },
+    })
+    expect(result.content.permissions).toEqual([
+      { accountId: 'acc-1', origin: 'https://meet.example', permission: 'media:video', allow: true },
+    ])
+    expect(result.warnings).toEqual(
+      expect.arrayContaining([
+        '1 bookmark(s) without a usable web address are skipped.',
+        '2 open tab(s) in the file cannot be restored and are skipped.',
+        '5 website permission answer(s) in the file cannot be restored and are skipped.',
+      ]),
+    )
+  })
+
+  it('reads files without bookmarks, tabs and permissions, and refuses bookmarks above the limits', () => {
+    const plain = parseBackup(JSON.stringify(createBackup(config)))
+    expect(plain.ok && plain.content).toEqual({ bookmarks: [], bookmarkCount: 0, tabs: {}, permissions: [] })
+    let deep: unknown[] = [{ title: 'x', url: 'https://example.com/' }]
+    for (let level = 0; level < 40; level += 1) deep = [{ title: `F${level}`, children: deep }]
+    const tooDeep = parseBackup(JSON.stringify({ ...createBackup(config), bookmarks: deep }))
+    expect(!tooDeep.ok && tooDeep.errors).toEqual(['The bookmarks in the file are nested more than 32 levels deep.'])
+    const many = Array.from({ length: 10_001 }, (_, index) => ({ title: `${index}`, url: 'https://example.com/' }))
+    const tooMany = parseBackup(JSON.stringify({ ...createBackup(config), bookmarks: many }))
+    expect(!tooMany.ok && tooMany.errors[0]).toMatch(/more than 10,000/u)
+    const damaged = parseBackup(JSON.stringify({ ...createBackup(config), bookmarks: 'all' }))
+    expect(!damaged.ok && damaged.errors).toEqual(['The bookmarks in the file are damaged.'])
+    const tabs = parseBackup(
+      JSON.stringify({
+        ...createBackup(config),
+        tabs: {
+          'acc-1': { tabs: Array.from({ length: 150 }, (_, index) => ({ url: `https://example.com/${index}`, title: '' })), active: 0 },
+        },
+      }),
+    )
+    expect(tabs.ok && tabs.content.tabs['acc-1'].tabs).toHaveLength(BACKUP_LIMITS.tabsPerAccount)
+    expect(tabs.ok && tabs.content.tabs['acc-1'].tabs[0].title).toBe('example.com')
   })
 
   it('fills settings added after an older backup was written with defaults', () => {

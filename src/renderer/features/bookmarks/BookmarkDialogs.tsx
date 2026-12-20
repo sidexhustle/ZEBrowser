@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { ImageUp, Link2, RotateCcw } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { BOOKMARK_LIMITS, bookmarkLabel, bookmarkUrl, folderChoices, subtreeIds, type BookmarkNode } from '@core/domain/bookmarks'
 import { pluralize } from '@core/domain/identity'
 import {
@@ -16,9 +17,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { readAsDataUrl } from '@/features/accounts/avatar-image'
+import { ImageLinkField } from '@/features/images/ImageLinkField'
 import { useBrowserState } from '@/platform/browser-state'
 import { useUi, type BookmarkDialog as DialogRequest } from '@/state/ui-store'
-import { bookmarkCommand } from './bookmark-actions'
+import { bookmarkCommand, smallIcon } from './bookmark-actions'
+import { BookmarkIcon } from './BookmarksBar'
 
 /** Select value of the bookmarks bar (folder ids never look like this). */
 const BAR = '__bookmarks-bar__'
@@ -73,6 +77,18 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
   const [parentId, setParentId] = useState<string | null>(startFolder)
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** The icon chosen in this dialog: undefined = unchanged, null = automatic icon. */
+  const [icon, setIcon] = useState<string | null | undefined>(undefined)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [iconError, setIconError] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const shownIcon = icon === undefined ? editing?.icon : (icon ?? undefined)
+  const applyImage = async (dataUrl: string) => {
+    const small = await smallIcon(dataUrl)
+    if (!small) throw new Error('This image cannot be used as a bookmark icon.')
+    setIcon(small)
+    setIconError(null)
+  }
   const close = () => useUi.getState().setBookmarkDialog(null)
   const validUrl = isFolder || bookmarkUrl(url, { typed: true }) !== null
   const urlError =
@@ -86,18 +102,19 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
     setSaving(true)
     try {
       if (editing) {
-        const patch = { title: title !== editing.title ? title : undefined, url: !isFolder && url !== editing.url ? url : undefined }
-        if (
-          (patch.title !== undefined || patch.url !== undefined) &&
-          (await bookmarkCommand('bookmarks:update', { bookmarkId: editing.id, ...patch })) === null
-        )
-          return
+        const patch = {
+          title: title !== editing.title ? title : undefined,
+          url: !isFolder && url !== editing.url ? url : undefined,
+          icon: !isFolder && icon !== undefined && icon !== (editing.icon ?? null) ? icon : undefined,
+        }
+        const changed = patch.title !== undefined || patch.url !== undefined || patch.icon !== undefined
+        if (changed && (await bookmarkCommand('bookmarks:update', { bookmarkId: editing.id, ...patch })) === null) return
         if (parentId !== editing.parentId) {
           if ((await bookmarkCommand('bookmarks:move', { bookmarkId: editing.id, parentId, index: BOOKMARK_LIMITS.nodes })) === null) return
         }
       } else if (isFolder) {
         if ((await bookmarkCommand('bookmarks:addFolder', { parentId, title, index })) === null) return
-      } else if ((await bookmarkCommand('bookmarks:add', { parentId, title, url, index })) === null) {
+      } else if ((await bookmarkCommand('bookmarks:add', { parentId, title, url, index, icon: icon ?? undefined })) === null) {
         return
       }
       close()
@@ -148,6 +165,55 @@ function BookmarkForm({ dialog, editing }: { dialog: NonNullable<DialogRequest>;
                   {urlError}
                 </p>
               )}
+            </div>
+          )}
+          {!isFolder && (
+            <div className="grid gap-1.5">
+              <span className="text-label font-semibold text-fg">Icon</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex size-8 items-center justify-center rounded-md border border-line" data-testid="bookmark-icon-preview">
+                  <BookmarkIcon node={{ kind: 'link', icon: shownIcon }} className="size-4" />
+                </span>
+                {!linkOpen && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
+                    <Link2 /> From link…
+                  </Button>
+                )}
+                <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+                  <ImageUp /> From file…
+                </Button>
+                {shownIcon && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setIcon(null)}>
+                    <RotateCcw /> Automatic icon
+                  </Button>
+                )}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  aria-label="Icon file"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (!file) return
+                    try {
+                      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024)
+                        throw new Error('Choose an image file of at most 5 MB.')
+                      await applyImage(await readAsDataUrl(file))
+                    } catch (error) {
+                      setIconError(error instanceof Error ? error.message : 'The image could not be used.')
+                    }
+                  }}
+                />
+              </div>
+              {linkOpen && <ImageLinkField onImage={applyImage} onClose={() => setLinkOpen(false)} />}
+              {iconError && (
+                <p className="text-label text-unread" role="alert">
+                  {iconError}
+                </p>
+              )}
+              <p className="text-label text-fg-muted">Automatic: the website's icon once you open the page.</p>
             </div>
           )}
           <div className="grid gap-1.5">

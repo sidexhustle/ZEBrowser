@@ -31,7 +31,9 @@ owner decision recorded in [PRODUCT.md](PRODUCT.md).
     for the Windows user, and filled only when the user chooses it in the app's toolbar (owner decision
     2026-12-19, decision 0014). Cookies and other login state never leave Chromium's storage.
 14. The only network traffic initiated by the application itself (not by websites) is the
-    owner-triggered update check and ad-block filter downloads.
+    owner-triggered update check, ad-block filter downloads, and an image the user asks to download
+    from a link (account picture, bookmark icon — owner decision 2026-12-20): without cookies, only
+    from the internet (never this computer or the local network), at most 5 MB.
 15. Web content runs sandboxed with context isolation; web pages never get Node.js access.
 16. Website permissions (camera, microphone, notifications, location…) are asked, never silently granted; a duplicated
     account starts with its original's remembered answers (owner decision 2026-12-20).

@@ -13,6 +13,7 @@ import { useBrowserState } from '@/platform/browser-state'
 import { useTheme } from '@/state/preferences-store'
 import { useUi } from '@/state/ui-store'
 import { useWorkspace } from '@/state/workspace-store'
+import { useBookmarkPageIcons } from '@/features/bookmarks/useBookmarkPageIcons'
 import { AppShell } from './AppShell'
 import { executeIntent } from './intents'
 import { useShortcuts } from './useShortcuts'
@@ -25,6 +26,7 @@ export function App() {
   const settingsOpen = useUi((state) => state.settingsOpen)
   const theme = useTheme()
   useShortcuts()
+  useBookmarkPageIcons()
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')

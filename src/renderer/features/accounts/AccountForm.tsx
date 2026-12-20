@@ -1,4 +1,4 @@
-import { ImageUp, X } from 'lucide-react'
+import { ImageUp, Link2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,11 +9,13 @@ import { avatarText } from '@core/domain/identity'
 import { normalizeUrl } from '@core/domain/navigation'
 import { accountSite, detectSiteId, getSite } from '@core/domain/sites'
 import { ACCOUNT_COLORS, ACCOUNT_NAME_MAX, SITE_ICONS, type Account, type NotificationMode } from '@core/domain/types'
+import { ImageLinkField } from '@/features/images/ImageLinkField'
 import { cn } from '@/lib/utils'
+import { bridge } from '@/platform/bridge'
 import type { AccountDraft } from '@/state/workspace-store'
 import { useWorkspace } from '@/state/workspace-store'
 import { AccountAvatar } from './AccountAvatar'
-import { readAvatarImage } from './avatar-image'
+import { avatarFromImage, readAvatarImage } from './avatar-image'
 import { SiteIcon } from './SiteIcon'
 
 interface AccountFormProps {
@@ -34,6 +36,7 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
   const [draft, setDraft] = useState<AccountDraft>(initial)
   const [touched, setTouched] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [linkOpen, setLinkOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
@@ -182,8 +185,8 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
             label="Avatar"
             hint={
               draft.avatar.kind === 'image'
-                ? 'Uploaded image (stored only on this computer).'
-                : 'Initials on the account colour, or upload an image.'
+                ? 'Your image (stored only on this computer).'
+                : 'Initials on the account colour, or an image from a file or a link.'
             }
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -200,6 +203,11 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
               <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
                 <ImageUp /> Upload image…
               </Button>
+              {bridge && !linkOpen && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
+                  <Link2 /> Image from link…
+                </Button>
+              )}
               {draft.avatar.kind === 'image' && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => update({ avatar: { kind: 'initials' } })}>
                   <X /> Use initials
@@ -223,6 +231,15 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
                 }}
               />
             </div>
+            {linkOpen && (
+              <ImageLinkField
+                onClose={() => setLinkOpen(false)}
+                onImage={async (dataUrl) => {
+                  update({ avatar: { kind: 'image', src: await avatarFromImage(dataUrl) } })
+                  setImageError(null)
+                }}
+              />
+            )}
             {imageError && <p className="text-label text-unread">{imageError}</p>}
           </Field>
 

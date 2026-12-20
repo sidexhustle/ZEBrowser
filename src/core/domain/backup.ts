@@ -1,11 +1,18 @@
+import type { FileItem } from './bookmark-html'
+import { BOOKMARK_LIMITS, bookmarkIcon, bookmarkTitle, bookmarkUrl, childrenOf, type BookmarkNode } from './bookmarks'
+import { isLoopback } from './images'
 import { isValidLogin, loginOrigin, type PortableLogin } from './logins'
+import { MEDIA_PERMISSIONS } from './media-permissions'
 import { normalizeUrl } from './navigation'
 import { normalizeSettings } from './settings'
 import { detectSiteId } from './sites'
 import { ACCOUNT_COLORS, SITE_ICONS, type Account, type AccountGroup, type AppSettings, type WorkspaceConfig } from './types'
 
 export const BACKUP_FORMAT = 'ze-browser-config'
-/** 1: configuration (1.0). 2: optional saved passwords protected by a file password (1.1). */
+/**
+ * 1: configuration (1.0). 2: optional saved passwords protected by a file password (1.1); optional
+ * bookmarks, open tabs and website permissions (1.7) — older versions ignore them.
+ */
 export const BACKUP_VERSION = 2
 
 /**
@@ -39,8 +46,54 @@ export const PASSWORD_ENVELOPE = {
   maxCount: 10_000,
 } as const
 
-/** Exported configuration: groups, accounts (with pictures) and settings; saved passwords only encrypted. */
-export interface BackupFile {
+/** A bookmark or folder in a backup; the top level is the bookmarks bar. */
+export interface BackupBookmark {
+  title: string
+  /** Links only. */
+  url?: string
+  icon?: string
+  addedAt?: number
+  /** Folders only. */
+  children?: BackupBookmark[]
+}
+
+/** The open tabs of one account (addresses and titles only). */
+export interface BackupTabs {
+  tabs: { url: string; title: string }[]
+  /** Index of the tab shown. */
+  active: number
+}
+
+/** A remembered answer to a website's permission request. */
+export interface BackupPermission {
+  accountId: string
+  origin: string
+  permission: string
+  allow: boolean
+}
+
+/** Permissions whose answers are remembered (see the permission controller). */
+export const REMEMBERED_PERMISSIONS: readonly string[] = [
+  'notifications',
+  MEDIA_PERMISSIONS.audio,
+  MEDIA_PERMISSIONS.video,
+  'geolocation',
+  'clipboard-read',
+]
+
+/** Everything else a backup carries besides the configuration (never cookies or website storage). */
+export interface BackupExtras {
+  bookmarks?: BackupBookmark[]
+  tabs?: Record<string, BackupTabs>
+  permissions?: BackupPermission[]
+}
+
+/**
+ * Exported configuration: groups, accounts (with pictures), settings, bookmarks, open tabs and
+ * website permissions; saved passwords only encrypted. Never cookies, website storage, history,
+ * zoom levels, window position or downloads.
+ */
+export interface BackupFile extends BackupExtras {
   format: typeof BACKUP_FORMAT
   version: number
   exportedAt: string
@@ -48,8 +101,31 @@ export interface BackupFile {
   passwords?: ProtectedPasswords
 }
 
-export function createBackup(config: WorkspaceConfig, now = new Date(), passwords?: ProtectedPasswords): BackupFile {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), config, ...(passwords ? { passwords } : {}) }
+export function createBackup(
+  config: WorkspaceConfig,
+  now = new Date(),
+  passwords?: ProtectedPasswords,
+  extras: BackupExtras = {},
+): BackupFile {
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: now.toISOString(),
+    config,
+    ...(passwords ? { passwords } : {}),
+    ...extras,
+  }
+}
+
+/** The bookmarks as a backup tree, starting at the bookmarks bar. */
+export function backupBookmarks(nodes: readonly BookmarkNode[]): BackupBookmark[] {
+  const tree = (parentId: string | null): BackupBookmark[] =>
+    childrenOf(nodes, parentId).map((node) =>
+      node.kind === 'folder'
+        ? { title: node.title, addedAt: node.addedAt, children: tree(node.id) }
+        : { title: node.title, url: node.url, ...(node.icon ? { icon: node.icon } : {}), addedAt: node.addedAt },
+    )
+  return tree(null)
 }
 
 export interface BackupPreview {
@@ -60,8 +136,23 @@ export interface BackupPreview {
   passwords: number | null
 }
 
+export interface BackupContent {
+  /** Bookmarks of the file in the shape of an imported bookmarks file (top level: the bar's items). */
+  bookmarks: FileItem[]
+  bookmarkCount: number
+  tabs: Record<string, BackupTabs>
+  permissions: BackupPermission[]
+}
+
 export type BackupParseResult =
-  | { ok: true; config: WorkspaceConfig; preview: BackupPreview; warnings: string[]; passwords: ProtectedPasswords | null }
+  | {
+      ok: true
+      config: WorkspaceConfig
+      preview: BackupPreview
+      warnings: string[]
+      passwords: ProtectedPasswords | null
+      content: BackupContent
+    }
   | { ok: false; errors: string[] }
 
 /** Decoded size of a canonical base64 string, or null. */
@@ -122,12 +213,16 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** Limits that keep a damaged or hostile file from creating unusable data. */
 export const BACKUP_LIMITS = {
-  fileBytes: 20 * 1024 * 1024,
+  /** Bookmarks with their icons can make a file large (older versions read up to 20 MB). */
+  fileBytes: 64 * 1024 * 1024,
   groups: 200,
   accounts: 1000,
   nameLength: 120,
   urlLength: 2048,
   avatarBytes: 512 * 1024,
+  tabsPerAccount: 100,
+  tabs: 5000,
+  permissions: 10_000,
 } as const
 
 /** Account and group identifiers become folder names of the login data: letters, digits and dashes only. */
@@ -135,8 +230,143 @@ export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u
 
 const AVATAR_PATTERN = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/iu
 
+/** Bookmarks of a backup, checked with the same rules as bookmarks added in the app. */
+function parseBookmarks(raw: unknown, warnings: string[], errors: string[]): { items: FileItem[]; count: number } {
+  if (raw === undefined) return { items: [], count: 0 }
+  if (!Array.isArray(raw)) {
+    errors.push('The bookmarks in the file are damaged.')
+    return { items: [], count: 0 }
+  }
+  let count = 0
+  let skipped = 0
+  let tooDeep = false
+  const visit = (list: unknown[], depth: number): FileItem[] => {
+    const items: FileItem[] = []
+    for (const entry of list) {
+      if (count > BOOKMARK_LIMITS.nodes) break
+      if (!isObject(entry) || typeof entry.title !== 'string') {
+        skipped += 1
+        continue
+      }
+      const addedAt = typeof entry.addedAt === 'number' && Number.isFinite(entry.addedAt) && entry.addedAt >= 0 ? entry.addedAt : undefined
+      if (Array.isArray(entry.children)) {
+        if (depth > BOOKMARK_LIMITS.depth) {
+          tooDeep = true
+          continue
+        }
+        count += 1
+        items.push({
+          kind: 'folder',
+          title: bookmarkTitle(entry.title),
+          addedAt,
+          toolbar: false,
+          children: visit(entry.children, depth + 1),
+        })
+        continue
+      }
+      const url = typeof entry.url === 'string' ? bookmarkUrl(entry.url) : null
+      if (!url) {
+        skipped += 1
+        continue
+      }
+      count += 1
+      const icon = bookmarkIcon(typeof entry.icon === 'string' ? entry.icon : undefined)
+      items.push({ kind: 'link', title: bookmarkTitle(entry.title), url, ...(icon ? { icon } : {}), addedAt })
+    }
+    return items
+  }
+  const items = visit(raw, 1)
+  if (count > BOOKMARK_LIMITS.nodes)
+    errors.push(`The file contains more than ${BOOKMARK_LIMITS.nodes.toLocaleString('en-US')} bookmarks and folders.`)
+  if (tooDeep) errors.push(`The bookmarks in the file are nested more than ${BOOKMARK_LIMITS.depth} levels deep.`)
+  if (skipped > 0) warnings.push(`${skipped} bookmark(s) without a usable web address are skipped.`)
+  return { items, count }
+}
+
+/** Open tabs of the file's accounts: web addresses only, at most 100 per account and 5,000 in total. */
+function parseTabs(raw: unknown, accountIds: ReadonlySet<string>, warnings: string[]): Record<string, BackupTabs> {
+  const result: Record<string, BackupTabs> = {}
+  if (!isObject(raw)) return result
+  let total = 0
+  let dropped = 0
+  for (const [accountId, value] of Object.entries(raw)) {
+    if (!accountIds.has(accountId) || !isObject(value) || !Array.isArray(value.tabs)) continue
+    const tabs: BackupTabs['tabs'] = []
+    let active = 0
+    value.tabs.forEach((tab, index) => {
+      const url = isObject(tab) && typeof tab.url === 'string' && tab.url.length <= BACKUP_LIMITS.urlLength ? normalizeUrl(tab.url) : null
+      const parsed = url ? new URL(url) : null
+      if (
+        !url ||
+        !parsed ||
+        parsed.username ||
+        parsed.password ||
+        tabs.length >= BACKUP_LIMITS.tabsPerAccount ||
+        total >= BACKUP_LIMITS.tabs
+      ) {
+        dropped += 1
+        return
+      }
+      if (index === value.active) active = tabs.length
+      const title = isObject(tab) && typeof tab.title === 'string' ? tab.title.slice(0, 1000) : ''
+      tabs.push({ url, title: title || parsed.hostname })
+      total += 1
+    })
+    if (tabs.length > 0) result[accountId] = { tabs, active }
+  }
+  if (dropped > 0) warnings.push(`${dropped} open tab(s) in the file cannot be restored and are skipped.`)
+  return result
+}
+
+/** Remembered website permission answers of the file's accounts, for web origins only. */
+function parsePermissions(
+  raw: unknown,
+  accountIds: ReadonlySet<string>,
+  allowLoopbackHttp: boolean,
+  warnings: string[],
+): BackupPermission[] {
+  if (!Array.isArray(raw)) return []
+  const result: BackupPermission[] = []
+  const seen = new Set<string>()
+  let dropped = 0
+  for (const entry of raw) {
+    const decision = permissionOf(entry, accountIds, allowLoopbackHttp)
+    const key = decision ? `${decision.accountId}\u0000${decision.origin}\u0000${decision.permission}` : ''
+    if (!decision || seen.has(key) || result.length >= BACKUP_LIMITS.permissions) {
+      dropped += 1
+      continue
+    }
+    seen.add(key)
+    result.push(decision)
+  }
+  if (dropped > 0) warnings.push(`${dropped} website permission answer(s) in the file cannot be restored and are skipped.`)
+  return result
+}
+
+/** One remembered answer of the file, or null when it cannot be restored. */
+function permissionOf(entry: unknown, accountIds: ReadonlySet<string>, allowLoopbackHttp: boolean): BackupPermission | null {
+  if (!isObject(entry)) return null
+  const { accountId, origin, permission, allow } = entry
+  if (typeof accountId !== 'string' || !accountIds.has(accountId)) return null
+  if (typeof permission !== 'string' || !REMEMBERED_PERMISSIONS.includes(permission) || typeof allow !== 'boolean') return null
+  if (typeof origin !== 'string' || !isWebOrigin(origin, allowLoopbackHttp)) return null
+  return { accountId, origin, permission, allow }
+}
+
+/** An https origin written exactly as browsers write it (http only for the loopback test site). */
+function isWebOrigin(origin: string, allowLoopbackHttp: boolean): boolean {
+  if (origin.length > BACKUP_LIMITS.urlLength) return false
+  try {
+    const url = new URL(origin)
+    if (url.origin !== origin) return false
+    return url.protocol === 'https:' || (allowLoopbackHttp && url.protocol === 'http:' && isLoopback(url.hostname))
+  } catch {
+    return false
+  }
+}
+
 /** Validates a backup file. Problems that make it unsafe are errors; recoverable ones are warnings. */
-export function parseBackup(input: string): BackupParseResult {
+export function parseBackup(input: string, options: { allowLoopbackHttp?: boolean } = {}): BackupParseResult {
   // Editors such as Notepad may add a byte order mark.
   const text = input.replace(/^\uFEFF/u, '')
   if (text.length > BACKUP_LIMITS.fileBytes) {
@@ -257,6 +487,10 @@ export function parseBackup(input: string): BackupParseResult {
     if (!passwords) errors.push('The saved passwords in the file are damaged.')
   }
 
+  const bookmarks = parseBookmarks(data.bookmarks, warnings, errors)
+  const tabs = parseTabs(data.tabs, accountIds, warnings)
+  const permissions = parsePermissions(data.permissions, accountIds, options.allowLoopbackHttp === true, warnings)
+
   if (errors.length) return { ok: false, errors }
   if (accounts.length === 0) warnings.push('The file contains no accounts.')
   return {
@@ -270,5 +504,6 @@ export function parseBackup(input: string): BackupParseResult {
     },
     warnings,
     passwords,
+    content: { bookmarks: bookmarks.items, bookmarkCount: bookmarks.count, tabs, permissions },
   }
 }

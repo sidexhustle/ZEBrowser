@@ -13,9 +13,9 @@ Paths are relative to the data folder (`<ZE Browser folder>\data` in the portabl
 | `application.db` | Groups, accounts, open tabs, settings, remembered permission answers, saved passwords (encrypted for the Windows user), bookmarks, pending deletions, window position | `src/infrastructure/persistence/` |
 | `browser\Partitions\<account id>\` | One account's cookies, storage and cache | Chromium (one session per account) |
 | `backups\application-v<old version>-<timestamp>.db` | Copy of the database made before an upgrade | `openDatabase` |
-| `backups\automatic\application-<timestamp>.db` | Verified copies of the database, newest five: made 60 seconds after a configuration change, when the app closes with a change not yet copied, and once for existing data | `AutomaticCopies` |
+| `backups\automatic\application-<timestamp>.db` | Verified copies of the database, newest five: made 60 seconds after a configuration change, right before a configuration import, when the app closes with a change not yet copied, and once for existing data | `AutomaticCopies` |
 | `backups\damaged\<timestamp>\` | A damaged (or replaced) database and its journal files, set aside during recovery | `recovery.ts` |
-| `backups\before-import-<timestamp>.json` | The configuration as it was before an import replaced it (backup format) | `BackupService` |
+| `backups\before-import-<timestamp>.json` | The configuration, bookmarks, tabs and permission answers as they were before an import (backup format) | `BackupService` |
 | `adblock\engine-v<n>.bin` | Serialised ad-block filter engine | `AdblockService` |
 | `logs\main.log` | Log file (website origins only) | electron-log |
 
@@ -176,11 +176,13 @@ fall back to the default. Therefore:
 ## Backup format (`ze-browser-config`)
 
 Created by Settings › Backup and restore › Export… and by the safety copy before an import.
-Contains groups, accounts (including avatar pictures as `data:` URLs) and settings, and — only when
-the user includes them — saved passwords encrypted with a file password. Never login sessions,
-cookies, history, open tabs, permission answers or window position. Bookmarks are not part of it
-(Settings › Bookmarks exports them as a bookmarks HTML file). Version **2** (1.1.0) adds the
-optional `passwords` object; version 1 files (1.0.x) still import.
+Contains groups, accounts (including avatar pictures as `data:` URLs), settings, bookmarks with
+their icons, the open tabs of each account and remembered website permission answers, and — only
+when the user includes them — saved passwords encrypted with a file password. **Never** login
+sessions, cookies or website storage, history, zoom levels, window position or the download list
+(owner decision 2026-12-20; the backup screen lists them). Version **2** (1.1.0) adds the optional
+`passwords` object; 1.7.0 adds the optional `bookmarks`, `tabs` and `permissions` (same version:
+older versions ignore them); version 1 files (1.0.x) still import.
 
 ```json
 {
@@ -207,9 +209,20 @@ optional `passwords` object; version 1 files (1.0.x) still import.
   "passwords": {
     "count": 1, "cipher": "aes-256-gcm", "kdf": "scrypt", "N": 131072, "r": 8, "p": 1,
     "salt": "<16 bytes base64>", "iv": "<12 bytes base64>", "tag": "<16 bytes base64>", "data": "<base64>"
-  }
+  },
+  "bookmarks": [
+    { "title": "Docs", "url": "https://docs.example/", "icon": "data:image/png;base64,…", "addedAt": 1797600000000 },
+    { "title": "News", "addedAt": 1797600000000, "children": [{ "title": "Paper", "url": "https://news.example/" }] }
+  ],
+  "tabs": { "acc-personal": { "tabs": [{ "url": "https://example.com/feed", "title": "Feed" }], "active": 0 } },
+  "permissions": [{ "accountId": "acc-personal", "origin": "https://meet.example", "permission": "media:audio", "allow": true }]
 }
 ```
+
+`bookmarks` is the tree of the bookmarks bar (folders have `children`); `tabs` the open tabs per
+account (index of the shown one in `active`); `permissions` the remembered answers (`notifications`,
+`media:audio`, `media:video`, `geolocation`, `clipboard-read`; exact `https://` origins). The file
+contains these addresses as readable text.
 
 `passwords` (optional) is `{ "logins": [{ accountId, origin, username, password, updatedAt }] }`
 encrypted with AES-256-GCM; the key comes from the file password (at least 10 characters) with
@@ -219,16 +232,29 @@ parameters are authenticated as associated data ([`backup/vault.ts`](../../src/i
 **Import** (`parseBackup` in [`src/core/domain/backup.ts`](../../src/core/domain/backup.ts), then
 `BackupService`):
 
-- Refused (errors): files over 20 MB, invalid JSON, another format, a missing or newer `version`,
+- Refused (errors): files over 64 MB (1.7.0; before: 20 MB), invalid JSON, another format, a missing or newer `version`,
   more than 200 groups or 1000 accounts, ids that do not match `^[a-z0-9][a-z0-9-]{0,63}$` (ids
   become folder names), names over 120 characters, invalid home pages, accounts whose group is
-  missing, duplicates.
+  missing, duplicates, bookmarks that are not a list, more than 10,000 bookmarks and folders or more
+  than 32 levels, and bookmarks that would exceed these limits where they would be placed.
 - Accepted with warnings: unknown colour (→ `blue`), unknown icon (→ default), unsupported picture
   (→ initials; only PNG, JPEG, WebP or GIF up to 512 KB), no settings at all (→ defaults; single
   missing settings get their default silently); fields such as `sessions`, `cookies` or `passwords`
   inside `config` are ignored; a byte order mark is accepted; a damaged `passwords` object is an error. `siteId` is recomputed from the home page.
+  Bookmarks without a usable web address, tabs that are not web addresses or carry a user name or
+  password (and beyond 100 per account / 5,000 in total), and permission answers of unknown
+  permissions, accounts or origins are skipped and counted in a warning. Bookmark names and icons
+  follow the bookmark rules (300 characters, PNG icons up to 4 KB and 64 px).
 - Then: preview (counts, warnings, accounts kept signed in, accounts that will be removed with
-  their logins) → confirmation → safety copy in `backups\` → replacement in one transaction.
+  their logins, bookmarks and where they go, tabs, permission answers with an option to leave them
+  out) → confirmation → a database copy in `backups\automatic\` and the safety copy in `backups\`
+  (now with bookmarks, tabs and permissions) → groups, accounts and settings replaced in one
+  transaction. Accounts new on this computer open the tabs from the file; accounts already here
+  keep their tabs. Permission answers are added where this computer has none for the same account,
+  website and permission. Bookmarks are added like Chrome imports: onto an empty bookmarks bar,
+  otherwise into a new folder "Imported" ("Imported (1)", …). If saving passwords, permissions or
+  bookmarks fails after the accounts were imported, the others are still restored and the message
+  says what is missing (the database copy allows going back).
   Accounts with the same id keep their login; accounts missing from the file are removed together
   with their login data and saved passwords. A previewed import expires after 10 minutes and is
   refused when the accounts changed after the preview. Protected passwords are decrypted and
@@ -244,7 +270,8 @@ parameters are authenticated as associated data ([`backup/vault.ts`](../../src/i
 - `parseBackup` must keep reading **every older released format** (REQUIREMENTS 21) by converting
   it in code. Files of a newer format are refused with a clear message, never imported partially.
 - Add a synthetic fixture per released format, `tests/fixtures/backups/backup-format-vN.json`, with
-  an integration test that imports it (like `backup-format-v1.json`). Never edit existing fixtures.
+  an integration test that imports it (like `backup-format-v1.json`; files with new optional parts:
+  `backup-format-v2-1.7.json`). Never edit existing fixtures.
 - Exports must never contain login data (REQUIREMENTS 19); an end-to-end test checks that an
   exported file does not contain the signed-in test user.
 

@@ -100,6 +100,8 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
       ['bookmarks:add', { parentId: null, title: 'x', url: 42 }],
       ['bookmarks:open', { bookmarkId: '../../Windows' }],
       ['bookmarks:move', { bookmarkId: 'bm-1', parentId: null, index: -1 }],
+      ['image:download', { url: 5 }],
+      ['bookmarks:update', { bookmarkId: 'bm-1', icon: 'x'.repeat(5000) }],
     ] as const) {
       try {
         await bridge.invoke(command, payload)
@@ -114,6 +116,8 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
     'Invalid request.',
     'Invalid request.',
     'Unknown command.',
+    'Invalid request.',
+    'Invalid request.',
     'Invalid request.',
     'Invalid request.',
     'Invalid request.',
@@ -319,6 +323,9 @@ test('a tab window’s interface may only act on its own tab and receives only t
   expect(await attempt('bookmarks:import', {})).toBe('Not allowed.')
   expect(await attempt('bookmarks:export', {})).toBe('Not allowed.')
   expect(await attempt('bookmarks:open', { bookmarkId: 'bm-missing' })).toBe('This bookmark no longer exists.')
+  // Image downloads and website icons for bookmarks belong to the main window.
+  expect(await attempt('image:download', { url: 'https://images.example/a.png' })).toBe('Not allowed.')
+  expect(await attempt('bookmarks:pageIcon', { url: 'https://example.com/', icon: 'data:image/png;base64,AAAA' })).toBe('Not allowed.')
   expect(await attempt('backup:export', { includePasswords: false })).toBe('Not allowed.')
   expect(await attempt('settings:update', { patch: { adblock: false } })).toBe('Not allowed.')
   expect(await attempt('logins:reveal', { loginId: 'login-1' })).toBe('Not allowed.')

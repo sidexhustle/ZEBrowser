@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|
 | `src/core` | Domain types and pure rules (`domain/`), the typed IPC contract (`ipc/`), keyboard shortcuts | Nothing else — no Electron, Node.js built-ins or React |
 | `src/modules` | Application logic: `workspace/` (service and ports), `sleep/`, `notifications/`, `performance/` | `core` — no Electron, Node.js built-ins, React or adblock library |
-| `src/infrastructure` | Adapters: `browser/`, `adblock/`, `backup/`, `ipc/`, `persistence/`, `platform/` | `core`, `modules`, Electron, Node.js, libraries — not `bootstrap`, `preload`, `renderer` |
+| `src/infrastructure` | Adapters: `browser/`, `adblock/`, `backup/`, `bookmarks/`, `images/`, `ipc/`, `persistence/`, `platform/` | `core`, `modules`, Electron, Node.js, libraries — not `bootstrap`, `preload`, `renderer` |
 | `src/bootstrap` | `main.ts` (composition root), `main-window.ts`, `app-protocol.ts` | The layers it wires |
 | `src/preload` | `index.ts`: UI `window.ze`; `notifications.ts`: closed-over notification-only API for registered remote main frames | `core` and Electron's bridge APIs |
 | `src/renderer` | React UI: `app/`, `features/`, `components/ui/`, `state/`, `platform/`, `mocks/` | `core` and UI libraries — no Electron, Node.js built-ins or other layers |
@@ -188,6 +188,20 @@ sequenceDiagram
   export format, a tolerant reader without an HTML engine, Chrome's placement rules) and
   `BookmarkFiles` (`src/infrastructure/bookmarks/`, native dialogs). Ctrl+D, Ctrl+Shift+B and
   Ctrl+Shift+O act in the main window only; `ViewEngine` leaves them to pages of tab windows.
+  Bookmarks without an icon get the website icon of their page: the main window's UI
+  (`useBookmarkPageIcons`) watches all tabs in the state and sends `bookmarks:pageIcon` once per
+  address and icon; `ViewEngine` clears a tab's icon when it moves to another origin.
+- **Images from links** (account pictures, bookmark icons): `image:download` (main window only) →
+  `ImageDownloader` (`src/infrastructure/images/`) fetches in its own session without cookies; its
+  `webRequest.onBeforeRequest` checks every request and redirect (rules and private-address checks
+  in `src/core/domain/images.ts`, plus a DNS lookup); the bytes are accepted by their signature and
+  header size (`imageInfo`). The UI fits the returned `data:` URL with a canvas (`avatarFromImage`,
+  `smallIcon`) and keeps it only when the form is saved.
+- **Backups** (`BackupService`): export adds bookmarks (`backupBookmarks`), the open tabs from the
+  runtime and the permission answers; import places the bookmarks with `placeImport` and checks
+  them with `BookmarkStore.checkInsert` before anything changes, makes a database copy
+  (`AutomaticCopies.copyNow`) and the JSON safety copy, then `WorkspaceService.importConfig(config,
+  tabs)` (tabs only for accounts new here), passwords, `PermissionStore.importMissing`, bookmarks.
 - **Screen capture:** refused. Electron 45 reports `getDisplayMedia()` and legacy
   `getUserMedia({ chromeMediaSource })` alike as `display-capture`, and the legacy request would
   bypass any picker, so the permission is denied and the display-media handler returns no stream.
@@ -271,9 +285,10 @@ Senders are the main window's interface or a tab window's (which may only send
 | Page area | `view:layout`, `view:focusPage`, `find:query`, `find:stop`, `zoom:change`, `window:toggleFullscreen`, `window:close` (tab windows: Ctrl+W, like the X button) |
 | Prompts | `prompt:respond`, `permissions:revoke` |
 | Downloads | `download:open`, `download:showInFolder`, `download:cancel`, `download:clear` |
-| Backup | `backup:export` (optionally with protected saved passwords), `backup:chooseImport`, `backup:applyImport` (file password or skip) |
+| Backup | `backup:export` (optionally with protected saved passwords), `backup:chooseImport`, `backup:applyImport` (file password or skip; restore permissions or not) |
+| Images | `image:download` (main window: an image the user pasted the link of) |
 | Saved passwords | `logins:fill`, `logins:saveFromPage` (only the page shown in the sender's window: the active tab of the active account, or a tab window's own tab), `logins:delete`, `logins:reveal` (Show/Copy in the main window's UI) |
-| Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update`, `bookmarks:move`, `bookmarks:delete`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
+| Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update` (also the icon), `bookmarks:pageIcon`, `bookmarks:move`, `bookmarks:delete`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
 | Other | `adblock:update`, `app:openDataFolder`, `app:createDesktopShortcut` (portable Windows build), `performance:memory` |
 | Windows notifications | `notifications:enableWindows`, `notifications:disableWindows` |
 | Manual updates | `updates:check`, `updates:install`, `updates:openRelease` |
@@ -385,6 +400,7 @@ new issue and a demonstrated need:
 | Account sessions, permissions, downloads, favicons, login-data deletion | `src/infrastructure/browser/` |
 | Adblock | `src/infrastructure/adblock/adblock-service.ts` |
 | Export and import | `src/core/domain/backup.ts`, `src/infrastructure/backup/backup-service.ts` |
+| Images from links (rules, download, fitting) | `src/core/domain/images.ts`, `src/infrastructure/images/image-downloader.ts`, `src/renderer/features/images/ImageLinkField.tsx`, `src/renderer/features/accounts/avatar-image.ts` |
 | Bookmarks (tree rules, Chrome/Edge files, store, bar, star, manager) | `src/core/domain/bookmarks.ts`, `src/core/domain/bookmark-html.ts`, `src/infrastructure/persistence/bookmark-store.ts`, `src/infrastructure/bookmarks/`, `src/renderer/features/bookmarks/`, `src/renderer/features/settings/sections/BookmarksSection.tsx` |
 | Database, migrations, repositories | `src/infrastructure/persistence/` |
 | Data folder and logging | `src/infrastructure/platform/` |

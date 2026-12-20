@@ -132,6 +132,18 @@ function toneWav(): Buffer {
 }
 
 /** 16×16 solid green PNG. */
+/** A 4×4 PNG (synthetic). */
+const PICTURE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAGklEQVR4nGO4o6EBRBoBd4CIAYUDoSBCKBwACFIUAdi/BqoAAAAASUVORK5CYII=',
+  'base64',
+)
+
+/** Only the header of a PNG that declares 5000×5000 pixels. */
+const HUGE_PICTURE_HEADER = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x13, 0x88, 0, 0, 0x13, 0x88]),
+  Buffer.alloc(16),
+])
+
 const FAVICON = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQn+dCEmIY1TCqYfhqAAAOjhEQZMSaiQAAAABJRU5ErkJggg==',
   'base64',
@@ -312,6 +324,15 @@ document.body.dataset.ready = '1'
       return send(response, 200, FILTER_LIST, { 'Content-Type': 'text/plain' })
     case '/favicon.png':
       return send(response, 200, FAVICON, { 'Content-Type': 'image/png' })
+    // Images for "image from link" (account pictures, bookmark icons).
+    case '/picture.png':
+      return send(response, 200, PICTURE, { 'Content-Type': 'image/png' })
+    case '/huge-picture.png':
+      return send(response, 200, HUGE_PICTURE_HEADER, { 'Content-Type': 'image/png' })
+    case '/not-an-image.png':
+      return send(response, 200, page('Not an image', '<h1>Not an image</h1>'), { 'Content-Type': 'image/png' })
+    case '/image-redirect':
+      return send(response, 302, '', { Location: url.searchParams.get('to') ?? '/picture.png' })
     default:
       return send(response, 404, page('Not found', '<h1>Not found</h1>'))
   }

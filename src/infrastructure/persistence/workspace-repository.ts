@@ -141,7 +141,8 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
           }))
         : [],
     )
-    if (tabRows.length > 0) queries.push(orm.insert(tabs).values(tabRows))
+    // In chunks: many tabs must not exceed SQLite's limit of values per statement.
+    for (let start = 0; start < tabRows.length; start += 500) queries.push(orm.insert(tabs).values(tabRows.slice(start, start + 500)))
 
     queries.push(
       orm

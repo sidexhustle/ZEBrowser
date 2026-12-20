@@ -7,6 +7,27 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+### Added
+- **Pictures and icons from a link** (#107): paste the link of an image to use it as an account
+  picture (account form › *Image from link…*) or a bookmark icon (bookmark dialog › *From link…*);
+  bookmarks can also take an icon from an image file or go back to the automatic icon. ZE Browser
+  downloads the image only when you choose *Use* — without any account's login, only from the
+  internet (not this computer or the local network), PNG, JPEG, GIF, WebP or ICO up to 5 MB — and
+  keeps it only when you save.
+- **Website icons for bookmarks** (#105): a bookmark without an icon gets the website's icon when
+  its page is opened.
+
+### Changed
+- **Backups bring everything except logins** (#102): *Backup and restore* now also exports your
+  bookmarks with their icons, the open tabs of each account and the website permissions you allowed
+  or blocked. Restoring adds the bookmarks like Chrome imports them (onto an empty bookmarks bar,
+  otherwise into a folder "Imported"), opens the saved tabs for accounts that are new on this
+  computer, and restores the website permissions unless you switch that off in the preview. The
+  backup screen lists what is never exported: cookies and website storage (the logins), history,
+  zoom levels, window size and position, and the download list. A copy of the database is made
+  before every import.
+- A tab's website icon is cleared when the tab moves to another website.
+
 ## [1.6.0] — 2026-12-20
 
 ### Added

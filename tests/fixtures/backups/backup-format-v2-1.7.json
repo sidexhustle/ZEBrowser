@@ -1,0 +1,55 @@
+{
+  "format": "ze-browser-config",
+  "version": 2,
+  "exportedAt": "2026-12-20T12:00:00.000Z",
+  "config": {
+    "groups": [{ "id": "g-work", "name": "Work", "collapsed": false }],
+    "accounts": [
+      {
+        "id": "acc-work",
+        "groupId": "g-work",
+        "siteId": "linkedin",
+        "name": "Work",
+        "homeUrl": "https://linkedin.com/",
+        "color": "teal",
+        "avatar": { "kind": "image", "src": "data:image/webp;base64,UklGRhYAAABXRUJQVlA4TAoAAAAvAAAAAEX/I/of" },
+        "neverSleep": false,
+        "notifications": "all"
+      }
+    ],
+    "settings": {
+      "adblock": true,
+      "sleepAfterMinutes": 30,
+      "notifications": true,
+      "badgeStyle": "count",
+      "startup": "last-account",
+      "theme": "dark",
+      "sidebarWidth": 248,
+      "savePasswords": true,
+      "bookmarksBar": true
+    }
+  },
+  "bookmarks": [
+    {
+      "title": "Docs",
+      "url": "https://docs.example/",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR42mOQq7jznxLMMGrAqAGjBgwXAwBS3HEfXnXoBQAAAABJRU5ErkJggg==",
+      "addedAt": 1797600000000
+    },
+    {
+      "title": "News",
+      "addedAt": 1797600000000,
+      "children": [{ "title": "Paper", "url": "https://news.example/today", "addedAt": 1797600000000 }]
+    }
+  ],
+  "tabs": {
+    "acc-work": {
+      "tabs": [
+        { "url": "https://linkedin.com/feed", "title": "Feed" },
+        { "url": "https://linkedin.com/jobs", "title": "Jobs" }
+      ],
+      "active": 1
+    }
+  },
+  "permissions": [{ "accountId": "acc-work", "origin": "https://meet.example", "permission": "media:audio", "allow": true }]
+}

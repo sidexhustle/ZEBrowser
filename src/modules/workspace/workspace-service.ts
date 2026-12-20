@@ -376,7 +376,11 @@ export class WorkspaceService implements EngineEvents {
    * exist on this computer (same id) keep their login session; accounts that are not in the
    * backup are removed together with their local login data.
    */
-  importConfig(config: WorkspaceConfig): void {
+  /**
+   * Replaces groups, accounts and settings. Accounts that are new here open `tabs` (addresses from a
+   * backup) or their home page; accounts already here keep their tabs and stay signed in.
+   */
+  importConfig(config: WorkspaceConfig, tabs: Record<AccountId, { tabs: { url: string; title: string }[]; active: number }> = {}): void {
     const keep = new Set(config.accounts.map((account) => account.id))
     this.removeAccounts(this.accounts.filter((account) => !keep.has(account.id)).map((account) => account.id))
     const previousSettings = this.settings
@@ -385,7 +389,15 @@ export class WorkspaceService implements EngineEvents {
     this.accounts = structuredClone(config.accounts)
     this.settings = structuredClone(config.settings)
     for (const account of this.accounts) {
-      if (!this.sessions.has(account.id)) this.sessions.set(account.id, this.restoreSession(account, undefined, now))
+      if (this.sessions.has(account.id)) continue
+      const restored = tabs[account.id]?.tabs.flatMap((tab) => {
+        const url = normalizeUrl(tab.url)
+        return url ? [{ id: this.deps.newId('tab'), url, title: tab.title || hostOf(url) }] : []
+      })
+      const stored = restored?.length
+        ? { tabs: restored, activeTabId: restored[Math.min(tabs[account.id].active, restored.length - 1)]?.id ?? null }
+        : undefined
+      this.sessions.set(account.id, this.restoreSession(account, stored, now))
     }
     this.initialized = true
     if (this.activeAccountId === null || !keep.has(this.activeAccountId)) {
