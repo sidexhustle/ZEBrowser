@@ -7,6 +7,8 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-20
+
 ### Added
 - **Bookmarks per account group** (#109): a bookmark or folder on the bookmarks bar belongs to one
   group or to none. The bar shows only the bookmarks of the group of the account you are using;
