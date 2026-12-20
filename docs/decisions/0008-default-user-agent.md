@@ -8,7 +8,7 @@
 
 Electron's default user agent contains the usual Chrome tokens plus the application name and
 `Electron/<version>`. Some sign-in providers — notably "Sign in with Google" — refuse sign-in in
-browsers they consider embedded. Direct logins of the websites the owner uses (Facebook, a forum,
+browsers they consider embedded. Direct logins of the websites the owner uses (social networks, a forum,
 Instagram, LinkedIn) are not known to be affected.
 
 Many Electron-based browsers remove the Electron and app tokens to look like Chrome. That is a
@@ -26,7 +26,7 @@ other identification, per site or globally.
 | Option | Why not (for now) |
 |---|---|
 | Standard Chrome user agent everywhere | Masks the browser identity; forbidden by REQUIREMENTS 17a. |
-| Chrome user agent only for selected sign-in domains, as an opt-in setting | Still masking; the owner's websites (Facebook, a forum, Instagram, LinkedIn) sign in directly without it. |
+| Chrome user agent only for selected sign-in domains, as an opt-in setting | Still masking; the owner's websites (social networks, a forum, Instagram, LinkedIn) sign in directly without it. |
 | Open Google sign-in in the default browser | The login would not end up in the account's session, so it would not help. |
 
 ## Consequences

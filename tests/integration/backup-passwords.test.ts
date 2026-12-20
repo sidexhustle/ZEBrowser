@@ -9,9 +9,9 @@ const config: WorkspaceConfig = {
     {
       id: 'acc-1',
       groupId: 'g1',
-      siteId: 'facebook',
+      siteId: 'linkedin',
       name: 'Personal',
-      homeUrl: 'https://www.facebook.com/',
+      homeUrl: 'https://www.linkedin.com/',
       color: 'blue',
       avatar: { kind: 'image', src: 'data:image/webp;base64,UklGRg==' },
       neverSleep: false,
@@ -20,7 +20,7 @@ const config: WorkspaceConfig = {
   ],
   settings: DEFAULT_SETTINGS,
 }
-const logins = [{ accountId: 'acc-1', origin: 'https://www.facebook.com', username: 'alice', password: 'correct horse', updatedAt: 1 }]
+const logins = [{ accountId: 'acc-1', origin: 'https://www.linkedin.com', username: 'alice', password: 'correct horse', updatedAt: 1 }]
 
 describe('protected saved passwords in backups', () => {
   it('round-trip only with the file password; the file shows no password', async () => {
@@ -74,7 +74,7 @@ describe('protected saved passwords in backups', () => {
     const ids = new Set(['acc-1'])
     expect(parsePortableLogins({ logins }, 2, ids, false)).toBeNull()
     expect(parsePortableLogins({ logins: [{ ...logins[0], accountId: 'acc-2' }] }, 1, ids, false)).toBeNull()
-    expect(parsePortableLogins({ logins: [{ ...logins[0], origin: 'http://www.facebook.com' }] }, 1, ids, false)).toBeNull()
+    expect(parsePortableLogins({ logins: [{ ...logins[0], origin: 'http://www.linkedin.com' }] }, 1, ids, false)).toBeNull()
     expect(parsePortableLogins({ logins: [{ ...logins[0], origin: 'http://127.0.0.1:8080' }] }, 1, ids, true)).toHaveLength(1)
   })
 

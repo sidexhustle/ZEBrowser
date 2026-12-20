@@ -36,10 +36,10 @@ test.describe('screens 1366×768', () => {
     await shot(page, 'first-launch')
     await page.getByRole('button', { name: 'Add your first account' }).click()
     await page.getByLabel('Account name').fill('Personal')
-    await page.getByLabel('Home page').fill('facebook.com')
+    await page.getByLabel('Home page').fill('linkedin.com')
     await shot(page, 'add-first-account')
     await open(page, 'sample=default')
-    await page.locator('button[data-account-id="rd-technology"]').click({ button: 'right' })
+    await page.locator('button[data-account-id="fo-technology"]').click({ button: 'right' })
     await shot(page, 'account-menu')
     await page.getByRole('menuitem', { name: 'Delete account…' }).click()
     await shot(page, 'delete-account')
@@ -47,10 +47,10 @@ test.describe('screens 1366×768', () => {
 
   test('states @capture', async ({ page }) => {
     await open(page, 'sample=default')
-    await page.locator('button[data-account-id="fb-community"]').click()
+    await page.locator('button[data-account-id="so-community"]').click()
     await expect(page.getByTestId('state-waking')).toBeVisible()
     await shot(page, 'state-waking')
-    await page.locator('button[data-account-id="rd-main"]').click()
+    await page.locator('button[data-account-id="fo-main"]').click()
     await ready(page)
     for (const state of ['Website unavailable', 'Page crash'] as const) {
       await page.getByRole('button', { name: 'More actions' }).click()

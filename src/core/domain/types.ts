@@ -10,7 +10,7 @@
 export type AccountId = string
 export type GroupId = string
 export type TabId = string
-/** Known site id (e.g. "facebook") or "custom:<host>" for any other website. */
+/** Known site id (e.g. "linkedin") or "custom:<host>" for any other website. */
 export type SiteId = string
 
 export const ACCOUNT_COLORS = [

@@ -272,9 +272,9 @@ describe('WorkspaceService', () => {
   })
 
   it('derives unread counts from page titles and respects "mark as read" and notification settings', () => {
-    expect(unreadFromTitle('(3) Facebook')).toBe(3)
+    expect(unreadFromTitle('(3) Messages')).toBe(3)
     expect(unreadFromTitle('[12] Inbox')).toBe(12)
-    expect(unreadFromTitle('Facebook')).toBe(0)
+    expect(unreadFromTitle('Messages')).toBe(0)
     const { service, session } = setup({ accounts: [account('a1', 'g1', 'Alpha'), account('a2', 'g1', 'Beta', { notifications: 'off' })] })
     service.start()
     service.selectAccount('a1')

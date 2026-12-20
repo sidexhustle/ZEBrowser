@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { accountSite } from '@core/domain/sites'
 import type { Account, BrowserTab, PageTemplate } from '@core/domain/types'
+import { templateFor } from '@/mocks/page-catalog'
 import { useAvatarTexts } from '@/state/selectors'
 import { useWorkspace } from '@/state/workspace-store'
 import { PageNavigationContext, type PageNavigation } from './page-navigation'
@@ -102,7 +103,7 @@ export function MockTabContent({ account, tab }: { account: Account; tab: Browse
     )
   } else {
     const site = accountSite(account)
-    const Template = TEMPLATES[site.template]
+    const Template = TEMPLATES[templateFor(site)]
     body = (
       <PageNavigationContext.Provider value={navigation}>
         <Template account={account} site={site} avatarText={avatarTexts.get(account.id) ?? ''} url={tab.url} title={tab.title} />

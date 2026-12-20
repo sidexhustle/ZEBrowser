@@ -9,7 +9,7 @@ export interface AccountItemModel {
   site: SiteProfile
   active: boolean
   indicators: AccountIndicators
-  /** Accessible name, e.g. "Facebook · Business, 12 unread". */
+  /** Accessible name, e.g. "LinkedIn · Business, 12 unread". */
   label: string
   buttonProps: {
     type: 'button'

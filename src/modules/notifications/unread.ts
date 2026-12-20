@@ -1,6 +1,6 @@
 /**
  * Unread counts from page titles. Many sites show new notifications or messages as a number
- * in the title, e.g. "(3) Facebook" or "[12] Inbox". This works for any website without
+ * in the title, e.g. "(3) Messages" or "[12] Inbox". This works for any website without
  * site-specific code; sites that do not do this simply show no count.
  */
 const PATTERNS = [/^\s*\((\d{1,5})\+?\)/u, /^\s*\[(\d{1,5})\+?\]/u]

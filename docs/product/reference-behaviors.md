@@ -36,7 +36,7 @@ done; *Deferred* — possible later.
 |---|---|---|---|
 | Count for direct notifications, dot for indirect activity | Ferdium | **Adopted** | Familiar meaning. |
 | Badge style "dot or number" | Biscuit | **Adopted** (global setting), plus a notification setting per account and *Mark as read* | Less noise for busy accounts. |
-| Unread counts from site-specific integrations | Ferdium (assumption) | **Adapted:** counts read from page titles such as "(3) Facebook" or "[12] Inbox" | Works for any website without site-specific code; websites that do not show counts in their title show none. |
+| Unread counts from site-specific integrations | Ferdium (assumption) | **Adapted:** counts read from page titles such as "(3) Messages" or "[12] Inbox" | Works for any website without site-specific code; websites that do not show counts in their title show none. |
 | Mute per account, volume control | Biscuit, Ferdium | **Rejected** by the owner (2026-12-18): read-only "playing audio" indicator only | Owner decision. |
 
 ## Browsing

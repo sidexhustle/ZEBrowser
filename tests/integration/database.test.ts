@@ -39,9 +39,9 @@ const record = (overrides: Partial<WorkspaceRecord> = {}): WorkspaceRecord => ({
     {
       id: 'a1',
       groupId: 'g1',
-      siteId: 'facebook',
+      siteId: 'linkedin',
       name: 'Personal',
-      homeUrl: 'https://facebook.com/',
+      homeUrl: 'https://linkedin.com/',
       color: 'blue',
       avatar: { kind: 'image', src: 'data:image/png;base64,iVBORw0KGgo=' },
       neverSleep: true,
@@ -50,9 +50,9 @@ const record = (overrides: Partial<WorkspaceRecord> = {}): WorkspaceRecord => ({
     {
       id: 'a2',
       groupId: 'g2',
-      siteId: 'reddit',
+      siteId: 'instagram',
       name: 'Main',
-      homeUrl: 'https://www.reddit.com/',
+      homeUrl: 'https://www.instagram.com/',
       color: 'teal',
       avatar: { kind: 'initials', text: 'M' },
       icon: 'messages',
@@ -65,8 +65,8 @@ const record = (overrides: Partial<WorkspaceRecord> = {}): WorkspaceRecord => ({
   tabs: {
     a1: {
       tabs: [
-        { id: 't1', url: 'https://facebook.com/', title: 'Feed' },
-        { id: 't2', url: 'https://facebook.com/messages', title: 'Chat' },
+        { id: 't1', url: 'https://linkedin.com/', title: 'Feed' },
+        { id: 't2', url: 'https://linkedin.com/messages', title: 'Chat' },
       ],
       activeTabId: 't2',
     },
@@ -97,9 +97,9 @@ describe('application database', () => {
     const repository = new SqliteWorkspaceRepository(db)
     repository.save(record())
     const permissions = await PermissionStore.load(db)
-    permissions.remember({ accountId: 'a1', origin: 'https://facebook.com', permission: 'notifications', allow: true })
+    permissions.remember({ accountId: 'a1', origin: 'https://linkedin.com', permission: 'notifications', allow: true })
     repository.save(record({ accounts: record().accounts.map((account) => ({ ...account, name: `${account.name}!` })) }))
-    expect((await PermissionStore.load(db)).get('a1', 'https://facebook.com', 'notifications')).toBe(true)
+    expect((await PermissionStore.load(db)).get('a1', 'https://linkedin.com', 'notifications')).toBe(true)
     repository.save(record({ accounts: record().accounts.slice(1), tabs: {} }))
     expect((await PermissionStore.load(db)).list()).toEqual([])
   })
@@ -172,18 +172,18 @@ describe('application database', () => {
       ['Business', true, 'badge-only', 'briefcase'],
       ['Main', false, 'off', undefined],
     ])
-    expect(loaded.tabs['acc-fb-personal']).toEqual({
+    expect(loaded.tabs['acc-social-personal']).toEqual({
       tabs: [
-        { id: 'tab-1', url: 'https://facebook.com/', title: 'Facebook' },
-        { id: 'tab-2', url: 'https://facebook.com/messages/', title: 'Messenger' },
+        { id: 'tab-1', url: 'https://linkedin.com/', title: 'LinkedIn' },
+        { id: 'tab-2', url: 'https://linkedin.com/messages/', title: 'Messages' },
       ],
       activeTabId: 'tab-2',
     })
     expect(loaded.settings).toMatchObject({ adblock: false, sleepAfterMinutes: 30, theme: 'light', sidebarWidth: 280, badgeStyle: 'count' })
     expect(loaded.lastAccountId).toBe('acc-forum-main')
     // Saved while its website was on the list of known sites ('oldsite'): now shown by its address.
-    expect(loaded.accounts.map((account) => account.siteId)).toEqual(['facebook', 'facebook', 'custom:forum.example'])
-    expect((await PermissionStore.load(db)).get('acc-fb-personal', 'https://facebook.com', 'notifications')).toBe(true)
+    expect(loaded.accounts.map((account) => account.siteId)).toEqual(['linkedin', 'linkedin', 'custom:forum.example'])
+    expect((await PermissionStore.load(db)).get('acc-social-personal', 'https://linkedin.com', 'notifications')).toBe(true)
   })
 
   it('imports a configuration backup written in format 1 (synthetic fixture)', () => {

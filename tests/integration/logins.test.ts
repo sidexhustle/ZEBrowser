@@ -32,9 +32,9 @@ const record = (accounts = ['a1', 'a2']): WorkspaceRecord => ({
   accounts: accounts.map((id) => ({
     id,
     groupId: 'g1',
-    siteId: 'facebook',
+    siteId: 'linkedin',
     name: id,
-    homeUrl: 'https://www.facebook.com/',
+    homeUrl: 'https://www.linkedin.com/',
     color: 'blue',
     avatar: { kind: 'initials' },
     neverSleep: false,
@@ -65,9 +65,9 @@ describe('saved passwords', () => {
     expect(db.backupPath).toBeTruthy()
     const store = await LoginStore.load(db, cipher, newId)
     expect(store.list()).toEqual([])
-    store.save({ accountId: 'acc-fb-personal', origin: 'https://www.facebook.com', username: 'alice', password: 'secret 1' })
+    store.save({ accountId: 'acc-social-personal', origin: 'https://www.linkedin.com', username: 'alice', password: 'secret 1' })
     expect((await LoginStore.load(db, cipher, newId)).list()).toMatchObject([
-      { accountId: 'acc-fb-personal', username: 'alice', readable: true },
+      { accountId: 'acc-social-personal', username: 'alice', readable: true },
     ])
   })
 
@@ -80,8 +80,8 @@ describe('saved passwords', () => {
     expect((await LoginStore.load(db, cipher, newId)).list()).toEqual([
       {
         id: 'login-fixture-1',
-        accountId: 'acc-fb-personal',
-        origin: 'https://www.facebook.com',
+        accountId: 'acc-social-personal',
+        origin: 'https://www.linkedin.com',
         username: 'synthetic.user@example.com',
         updatedAt: 1797600000000,
         readable: false,
@@ -94,7 +94,7 @@ describe('saved passwords', () => {
     const repository = new SqliteWorkspaceRepository(db)
     repository.save(record())
     const store = await LoginStore.load(db, cipher, newId)
-    const entry = { accountId: 'a1', origin: 'https://www.facebook.com', username: 'alice', password: 'first secret' }
+    const entry = { accountId: 'a1', origin: 'https://www.linkedin.com', username: 'alice', password: 'first secret' }
     expect(store.save(entry)).toBe('saved')
     expect(store.save(entry)).toBe('unchanged')
     expect(store.save({ ...entry, password: 'second secret' })).toBe('updated')
@@ -115,7 +115,7 @@ describe('saved passwords', () => {
     db = await openDatabase(join(folder, 'application.db'), { backupsDir: join(folder, 'backups') })
     new SqliteWorkspaceRepository(db).save(record())
     const store = await LoginStore.load(db, cipher, newId)
-    store.save({ accountId: 'a1', origin: 'https://www.facebook.com', username: 'alice', password: 'kept here' })
+    store.save({ accountId: 'a1', origin: 'https://www.linkedin.com', username: 'alice', password: 'kept here' })
     db.sqlite
       .prepare('INSERT INTO saved_logins (id, account_id, origin, username, secret, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run('copied', 'a2', 'https://forum.example', 'bob', 'dpapi-of-another-pc', 1, 1)
@@ -126,7 +126,7 @@ describe('saved passwords', () => {
     expect(reloaded.exportReadable()).toMatchObject({ unreadable: 1, logins: [{ username: 'alice', password: 'kept here' }] })
 
     const result = reloaded.importMissing([
-      { accountId: 'a1', origin: 'https://www.facebook.com', username: 'alice', password: 'older from file', updatedAt: 5 },
+      { accountId: 'a1', origin: 'https://www.linkedin.com', username: 'alice', password: 'older from file', updatedAt: 5 },
       { accountId: 'a2', origin: 'https://forum.example', username: 'bob', password: 'restored', updatedAt: 6 },
       { accountId: 'a2', origin: 'https://www.instagram.com', username: 'carol', password: 'new', updatedAt: 7 },
     ])

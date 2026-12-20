@@ -214,7 +214,7 @@ export function NotificationsSection() {
         title="Notifications"
         description={
           isDesktop
-            ? 'Unread counts come from the websites (for example “(3) Facebook” in the page title). Desktop notifications need the website’s permission.'
+            ? 'Unread counts come from the websites (for example “(3) Inbox” in the page title). Desktop notifications need the website’s permission.'
             : 'Unread counts come from the websites (simulated in the prototype).'
         }
       />

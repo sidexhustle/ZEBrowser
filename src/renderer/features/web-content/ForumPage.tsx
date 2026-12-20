@@ -90,7 +90,7 @@ export function ForumPage(props: MockPageProps) {
                   <PersonAvatar name={author} hue={rng.int(360)} size={32} />
                   <div className="min-w-0 flex-1">
                     <MockLink
-                      href={`${base}/r/discussion/comments/${slug}_${912000 + index * 37}/`}
+                      href={`${base}/c/discussion/comments/${slug}_${912000 + index * 37}/`}
                       className="block truncate text-ui font-semibold hover:text-primary hover:underline"
                     >
                       {thread}

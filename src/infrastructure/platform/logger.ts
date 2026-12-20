@@ -28,7 +28,7 @@ export function createLogger(logsDir: string, options: { console: boolean }): Lo
   return log
 }
 
-/** "https://www.facebook.com/messages/t/123?x=y" → "https://www.facebook.com". */
+/** "https://www.example.com/messages/t/123?x=y" → "https://www.example.com". */
 export function redactUrl(url: string): string {
   try {
     const parsed = new URL(url)

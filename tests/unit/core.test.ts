@@ -19,9 +19,9 @@ const config: WorkspaceConfig = {
     {
       id: 'acc-1',
       groupId: 'g-social',
-      siteId: 'facebook',
+      siteId: 'linkedin',
       name: 'Personal',
-      homeUrl: 'https://facebook.com/',
+      homeUrl: 'https://linkedin.com/',
       color: 'blue',
       avatar: { kind: 'initials', text: 'P' },
       neverSleep: false,
@@ -159,11 +159,12 @@ describe('tab window placement', () => {
 
 describe('known websites', () => {
   it('keeps accounts working when their website leaves the list of known sites', () => {
-    expect(detectSiteId('https://www.reddit.com/r/test/')).toBe('reddit')
-    expect(currentSiteId('facebook', 'https://facebook.com/')).toBe('facebook')
+    expect(detectSiteId('https://www.instagram.com/p/test/')).toBe('instagram')
+    expect(currentSiteId('linkedin', 'https://linkedin.com/')).toBe('linkedin')
     expect(currentSiteId('custom:forum.example', 'https://forum.example/')).toBe('custom:forum.example')
     // An id saved by an older version whose website is no longer known: shown by its address.
     expect(currentSiteId('oldsite', 'https://forum.example/t/1')).toBe('custom:forum.example')
+    expect(getSite(currentSiteId('oldsite', 'https://forum.example/t/1'))).toMatchObject({ name: 'forum.example', icon: 'globe' })
     expect(currentSiteId('constructor', 'https://forum.example/')).toBe('custom:forum.example')
     expect(getSite('constructor')).toMatchObject({ name: 'constructor', icon: 'globe' })
   })
