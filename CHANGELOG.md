@@ -7,6 +7,25 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-20
+
+### Added
+- **Bookmarks per account group** (#109): a bookmark or folder on the bookmarks bar belongs to one
+  group or to none. The bar shows only the bookmarks of the group of the account you are using;
+  bookmarks without a group are listed only in Settings › Bookmarks (with a group label, a filter
+  and *Show in group*). The star adds to the current account's group.
+- **Organise bookmarks in Settings** (#110): select several bookmarks (click, Ctrl+click,
+  Shift+click), drag them between items or onto a folder, or delete them together.
+- **Open all** (#111): right-click a folder on the bookmarks bar to open its bookmarks as new tabs
+  of the account you are using.
+- **Close tabs to the left / to the right** (#112) on a tab's right-click menu.
+
+### Changed
+- Existing bookmarks have no group after the update: give them a group in Settings › Bookmarks to
+  show them on a bookmarks bar. Imported bookmarks (Chrome/Edge files and backups) arrive in a new
+  folder "Imported" without a group. A deleted group's bookmarks are kept without a group.
+- The settings database moves to version 4 (a copy of the previous one is kept in `data\backups`).
+
 ## [1.7.0] — 2026-12-20
 
 ### Added

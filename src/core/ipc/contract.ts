@@ -110,15 +110,24 @@ export const commandSchemas = {
 
   'settings:update': z.object({ patch: settingsPatch }),
 
-  /** Bookmarks shared by all accounts (main window only; see `bookmarks:open`). Folder null: the bookmarks bar. */
+  /**
+   * Bookmarks (main window only; see `bookmarks:open`). Folder null: the bookmarks bar; `groupId`:
+   * the account group of an item added directly on the bar (null or missing: no group).
+   */
   'bookmarks:add': z.object({
     parentId: id.nullable(),
     title: bookmarkTitle,
     url: text(BACKUP_LIMITS.urlLength),
     index: bookmarkIndex.optional(),
     icon: text(BOOKMARK_LIMITS.iconChars).optional(),
+    groupId: id.nullable().optional(),
   }),
-  'bookmarks:addFolder': z.object({ parentId: id.nullable(), title: bookmarkTitle, index: bookmarkIndex.optional() }),
+  'bookmarks:addFolder': z.object({
+    parentId: id.nullable(),
+    title: bookmarkTitle,
+    index: bookmarkIndex.optional(),
+    groupId: id.nullable().optional(),
+  }),
   /** Bookmarks the page of a tab, once per address; `icon` is its website icon made small by the UI. */
   'bookmarks:addTab': tabRef.extend({ icon: text(BOOKMARK_LIMITS.iconChars).optional() }),
   /** `icon`: a small PNG image, or null for the automatic icon (the website's icon when its page is opened). */
@@ -135,6 +144,17 @@ export const commandSchemas = {
   /** `index`: the position among the folder's items once the item has been taken out of its old place. */
   'bookmarks:move': z.object({ bookmarkId: id, parentId: id.nullable(), index: bookmarkIndex }),
   'bookmarks:delete': z.object({ bookmarkId: id }),
+  /** Several items at once, keeping their order; `index` as for `bookmarks:move` (without the moved items). */
+  'bookmarks:moveMany': z.object({
+    bookmarkIds: z.array(id).min(1).max(BOOKMARK_LIMITS.nodes),
+    parentId: id.nullable(),
+    index: bookmarkIndex,
+  }),
+  'bookmarks:deleteMany': z.object({ bookmarkIds: z.array(id).min(1).max(BOOKMARK_LIMITS.nodes) }),
+  /** The account group of items on the bookmarks bar (null: no group — shown only in Settings). */
+  'bookmarks:setGroup': z.object({ bookmarkIds: z.array(id).min(1).max(BOOKMARK_LIMITS.nodes), groupId: id.nullable() }),
+  /** Opens the bookmarks directly in a folder as new tabs of the current account. */
+  'bookmarks:openAll': z.object({ bookmarkId: id }),
   /**
    * Opens a bookmark in the page shown in the sender's window (a tab window: its own tab) or, with
    * `newTab`, in a new background tab of the current account. The main process reads the address.
@@ -149,6 +169,8 @@ export const commandSchemas = {
   'tab:open': z.object({ accountId: id, url: text(BACKUP_LIMITS.urlLength).optional(), background: z.boolean().optional() }),
   'tab:close': tabRef,
   'tab:reopen': z.object({ accountId: id }),
+  /** Closes the account's tabs left or right of a tab (each can be reopened). */
+  'tab:closeSide': tabRef.extend({ side: z.enum(['left', 'right']) }),
   'tab:navigate': tabRef.extend({ input: text(BACKUP_LIMITS.urlLength) }),
   'tab:back': tabRef,
   'tab:forward': tabRef,
@@ -284,6 +306,8 @@ interface CommandResults {
   /** `added` is false when the address was already bookmarked (that bookmark is returned). */
   'bookmarks:addTab': { bookmarkId: string; added: boolean }
   'bookmarks:delete': { removed: number }
+  'bookmarks:deleteMany': { removed: number }
+  'bookmarks:openAll': { opened: number }
   'bookmarks:import': BookmarkImportResult
   'bookmarks:export': { status: 'saved' | 'cancelled'; fileName?: string; bookmarks?: number }
   'backup:export': { status: 'saved' | 'cancelled'; fileName?: string; passwords?: number; unreadablePasswords?: number }

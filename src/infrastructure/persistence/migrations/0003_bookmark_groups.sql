@@ -1,0 +1,1 @@
+ALTER TABLE `bookmarks` ADD `group_id` text REFERENCES groups(id) ON DELETE set null;

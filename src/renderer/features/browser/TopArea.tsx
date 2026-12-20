@@ -1,5 +1,7 @@
 import {
   AppWindow,
+  ArrowLeftToLine,
+  ArrowRightToLine,
   Bell,
   ChevronDown,
   History,
@@ -35,7 +37,7 @@ import { AccountAvatar } from '@/features/accounts/AccountAvatar'
 import { SiteIcon } from '@/features/accounts/SiteIcon'
 import { useActiveAccountTabs } from '@/features/accounts/useAccountItem'
 import { bridge, isDesktop, isMockMode } from '@/platform/bridge'
-import { useAvatarTexts } from '@/state/selectors'
+import { useAvatarTexts, useSession } from '@/state/selectors'
 import { useUi } from '@/state/ui-store'
 import { useWorkspace } from '@/state/workspace-store'
 import { AdblockButton, AddressField, NavButtons } from './BrowserControls'
@@ -127,8 +129,18 @@ export function TabStrip({ captionArea }: { captionArea: 'native' | 'placeholder
   )
 }
 
-/** Right-click on a tab (desktop app): its own window, and closing it. */
+/** Right-click on a tab (desktop app): its own window, and closing it or the tabs on one side. */
 function TabMenu({ accountId, tab, onClose }: { accountId: string; tab: BrowserTab; onClose: () => void }) {
+  const tabs = useSession(accountId)?.tabs ?? []
+  const index = tabs.findIndex((item) => item.id === tab.id)
+  const count = tabs.length
+  const closeSide = async (side: 'left' | 'right') => {
+    try {
+      await bridge?.invoke('tab:closeSide', { accountId, tabId: tab.id, side })
+    } catch (error) {
+      useUi.getState().toast(error instanceof Error ? error.message : String(error), 'error')
+    }
+  }
   return (
     <ContextMenuContent className="w-60">
       {tab.detached ? (
@@ -148,6 +160,12 @@ function TabMenu({ accountId, tab, onClose }: { accountId: string; tab: BrowserT
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={onClose}>
         <X /> Close tab
+      </ContextMenuItem>
+      <ContextMenuItem disabled={index <= 0} onSelect={() => void closeSide('left')}>
+        <ArrowLeftToLine /> Close tabs to the left
+      </ContextMenuItem>
+      <ContextMenuItem disabled={index < 0 || index >= count - 1} onSelect={() => void closeSide('right')}>
+        <ArrowRightToLine /> Close tabs to the right
       </ContextMenuItem>
     </ContextMenuContent>
   )

@@ -106,9 +106,10 @@ describe('bookmarks file export', () => {
     expect(read.ok).toBe(true)
     if (!read.ok) return
     const placed = placeImport([], read.items, ids(), T)
-    expect(tree(placed.nodes)).toEqual(tree(nodes))
+    // Everything arrives inside the folder "Imported", in the same tree.
+    expect(tree(placed.nodes)).toEqual([['Imported', tree(nodes)]])
     expect(placed.nodes.find((item) => item.url === 'https://docs.example/?a=1&b=2&lt=3')).toMatchObject({ icon: ICON, addedAt: T })
-    expect(placed).toMatchObject({ onBar: true, folder: null, bookmarks: 2, folders: 2 })
+    expect(placed).toMatchObject({ onBar: false, folder: 'Imported', bookmarks: 2, folders: 2 })
   })
 })
 
@@ -252,46 +253,15 @@ describe('reading damaged or hostile bookmark files takes a moment at most', () 
   })
 })
 
-describe('placing imported bookmarks like Chrome', () => {
+describe('placing imported bookmarks', () => {
   const read = readBookmarksFile(CHROME)
   const items = read.ok ? read.items : []
 
-  it('puts the file’s bookmarks-bar items onto an empty bar and the rest into “Imported”', () => {
+  it('puts everything into a new folder “Imported” without a group: the bookmarks-bar items first, then the others', () => {
     const placed = placeImport([], items, ids(), T)
     expect(tree(placed.nodes)).toEqual([
-      ['Docs & notes', 'https://docs.example/?a=1&b=2'],
       [
-        'News',
-        [
-          ['Daily', [["Morning 'paper'", 'https://news.example/today']]],
-          ['Empty', []],
-        ],
-      ],
-      ['Imported', [['Other bookmark', 'https://other.example/']]],
-    ])
-    expect(placed).toMatchObject({ onBar: true, folder: 'Imported', bookmarks: 3, folders: 3 })
-  })
-
-  it('puts everything onto an empty bar when the file has no bookmarks-bar items', () => {
-    const without = items.filter((item) => item.kind !== 'folder' || !item.toolbar)
-    const placed = placeImport([], [{ kind: 'folder', title: 'Bookmarks bar', toolbar: true, children: [] }, ...without], ids(), T)
-    expect(tree(placed.nodes)).toEqual([['Other bookmark', 'https://other.example/']])
-    expect(placed).toMatchObject({ onBar: true, folder: null })
-  })
-
-  it('puts everything into a new “Imported (n)” folder when the bar has bookmarks; duplicates are kept', () => {
-    const existing = [
-      node('kept', null, { url: 'https://other.example/' }),
-      node('old', null, { kind: 'folder', title: 'Imported', url: undefined }),
-    ]
-    const placed = placeImport(existing, items, ids(), T)
-    expect(placed).toMatchObject({ onBar: false, folder: 'Imported (1)' })
-    const all = [...existing, ...placed.nodes]
-    const folder = placed.nodes[0]
-    expect(folder).toMatchObject({ parentId: null, kind: 'folder', title: 'Imported (1)' })
-    expect(tree(all, folder.id)).toEqual([
-      [
-        'Bookmarks bar',
+        'Imported',
         [
           ['Docs & notes', 'https://docs.example/?a=1&b=2'],
           [
@@ -301,14 +271,26 @@ describe('placing imported bookmarks like Chrome', () => {
               ['Empty', []],
             ],
           ],
+          ['Other bookmark', 'https://other.example/'],
         ],
       ],
-      ['Other bookmark', 'https://other.example/'],
     ])
+    expect(placed).toMatchObject({ onBar: false, folder: 'Imported', bookmarks: 3, folders: 3 })
+    expect(placed.nodes[0]).toEqual({ id: 'new-1', parentId: null, kind: 'folder', title: 'Imported', addedAt: T })
+    expect(placed.nodes.some((node) => node.groupId !== undefined)).toBe(false)
+  })
+
+  it('names the folder “Imported (n)” when the bar has one; duplicates are kept; folders come before their contents', () => {
+    const existing = [
+      node('kept', null, { url: 'https://other.example/', groupId: 'g1' }),
+      node('old', null, { kind: 'folder', title: 'Imported', url: undefined }),
+    ]
+    const placed = placeImport(existing, items, ids(), T)
+    expect(placed.folder).toBe('Imported (1)')
+    expect(tree([...existing, ...placed.nodes], placed.nodes[0].id).at(-1)).toEqual(['Other bookmark', 'https://other.example/'])
     expect(uniqueFolderName([...existing, node('i1', null, { kind: 'folder', title: 'Imported (1)', url: undefined })], 'Imported')).toBe(
       'Imported (2)',
     )
-    // Folders are listed before their contents (the database needs the folder first).
     const seen = new Set<string | null>([null, ...existing.map((item) => item.id)])
     for (const item of placed.nodes) {
       expect(seen.has(item.parentId)).toBe(true)

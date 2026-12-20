@@ -14,7 +14,7 @@ import {
   type ProtectedPasswords,
 } from '@core/domain/backup'
 import { placeImport, type ImportPlacement } from '@core/domain/bookmark-html'
-import { BookmarkError, childrenOf } from '@core/domain/bookmarks'
+import { BookmarkError } from '@core/domain/bookmarks'
 import type { PortableLogin } from '@core/domain/logins'
 import { normalizeUrl } from '@core/domain/navigation'
 import type { WorkspaceConfig } from '@core/domain/types'
@@ -144,7 +144,8 @@ export class BackupService {
       removedAccounts: current.filter((account) => !incoming.has(account.id)).map((account) => account.name),
       passwords: result.preview.passwords,
       bookmarks: result.content.bookmarkCount,
-      bookmarksTo: childrenOf(this.deps.bookmarks.list(), null).length === 0 ? 'bar' : 'folder',
+      // Always a new folder "Imported" without a group (owner decision 2026-12-20).
+      bookmarksTo: 'folder',
       tabs: newTabs.reduce((sum, [, value]) => sum + value.tabs.length, 0),
       tabsKept: current.filter((account) => incoming.has(account.id)).length,
       permissions: result.content.permissions.length,

@@ -14,8 +14,14 @@ import {
   iconChars,
   insertNode,
   inTreeOrder,
+  barItems,
+  findInGroup,
+  groupOf,
+  isShownIn,
   moveNode,
+  moveNodes,
   removeNode,
+  removeNodes,
   subtreeIds,
   type BookmarkNode,
 } from '@core/domain/bookmarks'
@@ -136,5 +142,51 @@ describe('bookmark tree', () => {
   it('removes a folder with everything inside it', () => {
     expect(ids(removeNode(tree, 'F1'))).toEqual(['a', 'd'])
     expect(ids(removeNode(tree, 'c'))).toEqual(['a', 'F1', 'b', 'F2', 'd'])
+  })
+})
+
+describe('bookmarks of account groups', () => {
+  // Bar: a (g1), F1 (g2) [ b, F2 [ c ] ], d (no group)
+  const grouped: BookmarkNode[] = [
+    { ...link('a', null), groupId: 'g1' },
+    { ...folder('F1', null), groupId: 'g2' },
+    link('b', 'F1', 'https://example.com/a'),
+    folder('F2', 'F1'),
+    link('c', 'F2'),
+    link('d', null),
+  ]
+
+  it('shows on a bar only the items of its group; contents follow their folder; no group shows nowhere', () => {
+    expect(ids(barItems(grouped, 'g1'))).toEqual(['a'])
+    expect(ids(barItems(grouped, 'g2'))).toEqual(['F1'])
+    expect(barItems(grouped, null)).toEqual([])
+    expect([groupOf(grouped, 'c'), groupOf(grouped, 'd')]).toEqual(['g2', null])
+    expect([isShownIn(grouped, 'c', 'g2'), isShownIn(grouped, 'c', 'g1'), isShownIn(grouped, 'd', null)]).toEqual([true, false, false])
+    // The same address can be bookmarked in two groups: the star looks only at its own group.
+    expect(findInGroup(grouped, 'https://example.com/a', 'g1')?.id).toBe('a')
+    expect(findInGroup(grouped, 'https://example.com/a', 'g2')?.id).toBe('b')
+    expect(findInGroup(grouped, 'https://example.com/d', 'g1')).toBeUndefined()
+  })
+
+  it('moves several items in tree order; items inside a moved folder go with it; onto the bar they keep their group', () => {
+    // c (in F2, group g2) and a (g1) and F2 itself: F2 brings c; order by tree: a, F2.
+    const moved = moveNodes(grouped, ['c', 'a', 'F2'], null, 0)
+    expect(ids(childrenOf(moved, null))).toEqual(['a', 'F2', 'F1', 'd'])
+    expect(moved.find((node) => node.id === 'F2')?.groupId).toBe('g2')
+    expect(moved.find((node) => node.id === 'a')?.groupId).toBe('g1')
+    expect(ids(childrenOf(moved, 'F2'))).toEqual(['c'])
+    // Into a folder: they follow the folder (no own group any more).
+    const inFolder = moveNodes(grouped, ['a', 'd'], 'F1', 0)
+    expect(ids(childrenOf(inFolder, 'F1'))).toEqual(['a', 'd', 'b', 'F2'])
+    expect(inFolder.find((node) => node.id === 'a')?.groupId).toBeUndefined()
+    expect(groupOf(inFolder, 'a')).toBe('g2')
+    // Index among the neighbours without the moved items: d after b in F1.
+    expect(ids(childrenOf(moveNodes(grouped, ['d'], 'F1', 1), 'F1'))).toEqual(['b', 'd', 'F2'])
+  })
+
+  it('refuses moving a folder into itself and deletes several items with their contents', () => {
+    expect(() => moveNodes(grouped, ['a', 'F1'], 'F2', 0)).toThrow('A folder cannot be moved into itself.')
+    expect(() => moveNodes(grouped, ['gone'], null, 0)).toThrow(BookmarkError)
+    expect(ids(removeNodes(grouped, ['F1', 'c', 'a']))).toEqual(['d'])
   })
 })

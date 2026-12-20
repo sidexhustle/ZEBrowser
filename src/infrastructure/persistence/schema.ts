@@ -119,6 +119,8 @@ export const bookmarks = sqliteTable(
     /** Small PNG image as a data: URL. */
     icon: text('icon'),
     addedAt: integer('added_at').notNull(),
+    /** Account group whose bookmarks bars show it (items directly on the bar only; null: none). */
+    groupId: text('group_id').references(() => groups.id, { onDelete: 'set null' }),
   },
   (table) => [index('bookmarks_parent_position').on(table.parentId, table.position)],
 )

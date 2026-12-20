@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BOOKMARK_LIMITS, bookmarkUrl, findByUrl, type BookmarkNode } from '@core/domain/bookmarks'
+import { BOOKMARK_LIMITS, bookmarkUrl, findInGroup, type BookmarkNode } from '@core/domain/bookmarks'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,7 +23,8 @@ export function BookmarkStar() {
   const anchor = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
   const url = tab?.url ?? ''
-  const bookmarked = url ? findByUrl(nodes, url) : undefined
+  // Bookmarked on the bars of this account's group.
+  const bookmarked = url ? findInGroup(nodes, url, account?.groupId ?? null) : undefined
   const usable = Boolean(account && tab && !elsewhere && tab.state !== 'invalid-url' && bookmarkUrl(url))
   // The panel opens once the new bookmark has arrived in the state.
   const node = panel ? nodes.find((item) => item.id === panel.bookmarkId) : undefined
@@ -74,13 +75,15 @@ export function BookmarkStar() {
           if (anchor.current?.contains(event.target as Node)) event.preventDefault()
         }}
       >
-        {node && panel && <StarPanel key={node.id} node={node} added={panel.added} onClose={() => setPanel(null)} />}
+        {node && panel && (
+          <StarPanel key={node.id} node={node} added={panel.added} groupId={account?.groupId ?? null} onClose={() => setPanel(null)} />
+        )}
       </PopoverContent>
     </Popover>
   )
 }
 
-function StarPanel({ node, added, onClose }: { node: BookmarkNode; added: boolean; onClose: () => void }) {
+function StarPanel({ node, added, groupId, onClose }: { node: BookmarkNode; added: boolean; groupId: string | null; onClose: () => void }) {
   const [title, setTitle] = useState(node.title)
   const [parentId, setParentId] = useState(node.parentId)
   const done = async () => {
@@ -117,7 +120,7 @@ function StarPanel({ node, added, onClose }: { node: BookmarkNode; added: boolea
         <Label htmlFor="bookmark-panel-folder" className="text-label font-semibold text-fg">
           Folder
         </Label>
-        <FolderSelect id="bookmark-panel-folder" value={parentId} onChange={setParentId} />
+        <FolderSelect id="bookmark-panel-folder" value={parentId} onChange={setParentId} inGroup={groupId} />
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" onClick={() => void remove()}>

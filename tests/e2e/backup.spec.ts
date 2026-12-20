@@ -88,7 +88,7 @@ test('a new computer gets everything: pictures, settings and saved passwords fro
   }
 })
 
-test('a backup brings bookmarks with icons, open tabs and website permissions; restoring keeps the bookmarks already here', async ({
+test('a backup brings bookmarks with icons, open tabs and website permissions; restored bookmarks wait in “Imported” without a group', async ({
   ze,
   site,
 }) => {
@@ -104,8 +104,9 @@ test('a backup brings bookmarks with icons, open tabs and website permissions; r
   await ze.ui.evaluate(
     async ({ links, icon: image }) => {
       const api = (window as typeof window & { ze: ZeBridge }).ze
-      await api.invoke('bookmarks:add', { parentId: null, title: 'Links', url: links, icon: image })
-      const { bookmarkId } = await api.invoke('bookmarks:addFolder', { parentId: null, title: 'News' })
+      const groupId = (await api.invoke('state:get', {})).config!.groups[0].id
+      await api.invoke('bookmarks:add', { parentId: null, title: 'Links', url: links, icon: image, groupId })
+      const { bookmarkId } = await api.invoke('bookmarks:addFolder', { parentId: null, title: 'News', groupId })
       await api.invoke('bookmarks:add', { parentId: bookmarkId, title: 'Paper', url: links.replace('links', 'title') })
     },
     { links: site.url('/links?acct=A'), icon },
@@ -136,16 +137,28 @@ test('a backup brings bookmarks with icons, open tabs and website permissions; r
     await fresh.ui.getByRole('button', { name: 'Import a configuration…' }).click()
     await fresh.ui.getByTestId('import-config').click()
     const preview = fresh.ui.getByTestId('import-preview')
-    await expect(preview).toContainText('3 bookmarks and folders, added to the bookmarks bar')
+    await expect(preview).toContainText('3 bookmarks and folders, added in a new folder “Imported”')
     await expect(preview).toContainText('2 tabs for accounts new on this computer')
     await expect(preview).toContainText('1 answer')
     await preview.getByRole('button', { name: 'Replace current configuration…' }).click()
     await fresh.ui.getByTestId('confirm-import').click()
-    await expect(fresh.ui.getByRole('status')).toContainText('Imported 1 account with 3 bookmarks and folders, 1 website permission.')
+    await expect(fresh.ui.getByRole('status')).toContainText(
+      'Imported 1 account with 3 bookmarks and folders (in the folder “Imported”), 1 website permission.',
+    )
 
+    // The bookmarks wait in "Imported" without a group; given the group, they show on its bar.
     const bar = fresh.ui.getByTestId('bookmarks-bar')
-    await expect(bar.getByRole('button')).toHaveText(['Links', 'News'])
-    await expect(bar.getByRole('button', { name: 'Links', exact: true }).locator('img')).toHaveAttribute('src', icon)
+    await expect(bar).toContainText('No bookmarks for')
+    await fresh.ui.keyboard.press('Control+Shift+O')
+    const tree = fresh.ui.getByTestId('bookmark-tree')
+    await tree.getByRole('treeitem', { name: 'Imported' }).click()
+    await fresh.ui.getByTestId('set-group').click()
+    await fresh.ui.getByRole('option').nth(1).click()
+    await fresh.ui.keyboard.press('Escape')
+    await expect(bar.getByRole('button')).toHaveText(['Imported'])
+    await bar.getByRole('button', { name: 'Imported', exact: true }).click()
+    await expect(fresh.ui.getByRole('menuitem', { name: 'Links' }).locator('img')).toHaveAttribute('src', icon)
+    await fresh.ui.keyboard.press('Escape')
     await expect(fresh.tabs()).toHaveCount(2)
     // The permission applies without asking again (the login itself never travels).
     const restored = await fresh.page('/notify?acct=A')
@@ -161,7 +174,8 @@ test('a backup brings bookmarks with icons, open tabs and website permissions; r
     await expect(preview).toContainText('tabs of 1 account already here stay as they are')
     await preview.getByRole('button', { name: 'Replace current configuration…' }).click()
     await fresh.ui.getByTestId('confirm-import').click()
-    await expect(bar.getByRole('button')).toHaveText(['Links', 'News', 'Imported'])
+    await expect(fresh.ui.getByRole('status')).toContainText('(in the folder “Imported (1)”)')
+    await expect(bar.getByRole('button')).toHaveText(['Imported'])
     await expect(fresh.tabs()).toHaveCount(2)
   } finally {
     await fresh.close()

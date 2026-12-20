@@ -24,7 +24,7 @@ with Electron `safeStorage` (DPAPI, current Windows user); automatic copies cont
 
 ## Database schema
 
-Schema version **3** (migrations `0000_initial`, `0001_saved_logins` — 1.1.0, `0002_bookmarks` — 1.6.0). Source of truth:
+Schema version **4** (migrations `0000_initial`, `0001_saved_logins` — 1.1.0, `0002_bookmarks` — 1.6.0, `0003_bookmark_groups` — 1.8.0). Source of truth:
 [`src/infrastructure/persistence/schema.ts`](../../src/infrastructure/persistence/schema.ts).
 Booleans are stored as `0`/`1`; times as milliseconds since 1970.
 
@@ -35,6 +35,7 @@ erDiagram
   accounts ||--o{ site_permissions : "remembered answers (cascade)"
   accounts ||--o{ saved_logins : "saved passwords (cascade)"
   bookmarks ||--o{ bookmarks : "folder contents (cascade)"
+  groups ||--o{ bookmarks : "group of items on the bar (set null)"
 ```
 
 | Table | Purpose | Columns | Notes |
@@ -46,7 +47,7 @@ erDiagram
 | `settings` | Application settings | `key` (PK), `value` (JSON) | One row per setting ([below](#settings-keys-and-evolution)) |
 | `site_permissions` | Remembered answers to permission requests | `account_id` → `accounts`, `origin`, `permission`, `allow`, `decided_at`; PK = (`account_id`, `origin`, `permission`) | |
 | `pending_profile_deletions` | Login-data folders of deleted accounts still to be removed from disk | `account_id` (PK), `requested_at` | No foreign key: the account row is already gone |
-| `bookmarks` | Bookmarks and folders shared by all accounts | `id` (PK), `parent_id` → `bookmarks` (null: on the bookmarks bar), `position`, `kind` (`link`, `folder`), `title`, `url` (links), `icon` (small PNG `data:` URL, links), `added_at` | Deleting a folder deletes its contents; read ordered by `position`, `id` within a folder; links without a usable address are not shown |
+| `bookmarks` | Bookmarks and folders | `id` (PK), `parent_id` → `bookmarks` (null: on the bookmarks bar), `position`, `kind` (`link`, `folder`), `title`, `url` (links), `icon` (small PNG `data:` URL, links), `added_at`, `group_id` → `groups` (items on the bar only; null: no group, shown only in Settings) | Deleting a folder deletes its contents; deleting a group sets `group_id` to null; read ordered by `position`, `id` within a folder; links without a usable address are not shown |
 | `saved_logins` | Saved website passwords | `id` (PK), `account_id` → `accounts`, `origin` (exact HTTPS origin), `username`, `secret` (base64 of `safeStorage.encryptString`), `created_at`, `updated_at`; UNIQUE (`account_id`, `origin`, `username`) | Unreadable on another computer or Windows user (listed as such); never exported in plain text |
 
 ## Writing and reading

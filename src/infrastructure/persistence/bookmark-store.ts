@@ -5,12 +5,12 @@ import {
   depthOf,
   bookmarkTitle,
   bookmarkUrl,
-  findByUrl,
+  findInGroup,
   iconChars,
   insertNode,
   inTreeOrder,
-  moveNode,
-  removeNode,
+  moveNodes,
+  removeNodes,
   requireFolder,
   type BookmarkNode,
 } from '@core/domain/bookmarks'
@@ -67,6 +67,7 @@ export class BookmarkStore {
         title: row.title,
         addedAt: row.addedAt,
       }
+      if (row.groupId && row.parentId === null) node.groupId = row.groupId
       if (node.kind === 'link') {
         // Values written by other versions are tolerated: a bookmark without a usable address is not shown.
         const url = row.url ? bookmarkUrl(row.url) : null
@@ -99,7 +100,14 @@ export class BookmarkStore {
   }
 
   /** A new bookmark in a folder (null: the bookmarks bar), at `index` or at the end. */
-  add(input: { parentId: string | null; title: string; url: string; icon?: string; index?: number }): BookmarkNode {
+  add(input: {
+    parentId: string | null
+    title: string
+    url: string
+    icon?: string
+    index?: number
+    groupId?: string | null
+  }): BookmarkNode {
     const url = bookmarkUrl(input.url, { typed: true })
     if (!url) throw new BookmarkError(`“${input.url.trim().slice(0, 200)}” is not a web address.`)
     const node: BookmarkNode = {
@@ -110,20 +118,24 @@ export class BookmarkStore {
       url,
       addedAt: this.now(),
     }
+    if (input.parentId === null && input.groupId) node.groupId = input.groupId
     const icon = bookmarkIcon(input.icon)
     if (icon && iconChars(this.nodes) + icon.length <= BOOKMARK_LIMITS.iconTotalChars) node.icon = icon
     this.insert(node, input.index)
     return node
   }
 
-  /** The bookmark of a page: the existing one for that address, or a new one at the end of the bar. */
-  addPage(input: { title: string; url: string; icon?: string }): BookmarkNode {
+  /**
+   * The bookmark of a page in a group: the existing one for that address shown in the group, or a
+   * new one at the end of the bar in that group.
+   */
+  addPage(input: { title: string; url: string; icon?: string; groupId: string | null }): BookmarkNode {
     const url = bookmarkUrl(input.url)
-    const existing = url ? findByUrl(this.nodes, url) : undefined
+    const existing = url ? findInGroup(this.nodes, url, input.groupId) : undefined
     return existing ?? this.add({ ...input, parentId: null })
   }
 
-  addFolder(input: { parentId: string | null; title: string; index?: number }): BookmarkNode {
+  addFolder(input: { parentId: string | null; title: string; index?: number; groupId?: string | null }): BookmarkNode {
     const node: BookmarkNode = {
       id: this.newId(),
       parentId: input.parentId,
@@ -131,6 +143,7 @@ export class BookmarkStore {
       title: bookmarkTitle(input.title) || 'New folder',
       addedAt: this.now(),
     }
+    if (input.parentId === null && input.groupId) node.groupId = input.groupId
     this.insert(node, input.index)
     return node
   }
@@ -172,16 +185,56 @@ export class BookmarkStore {
 
   /** Moves an item into a folder (null: the bookmarks bar) at `index` among its new neighbours. */
   move(id: string, parentId: string | null, index: number): void {
-    this.commit(moveNode(this.nodes, id, parentId, index))
+    this.moveMany([id], parentId, index)
+  }
+
+  /** Moves items together, keeping their order (see `moveNodes`), in one transaction. */
+  moveMany(ids: readonly string[], parentId: string | null, index: number): void {
+    this.commit(moveNodes(this.nodes, ids, parentId, index))
   }
 
   /** Deletes an item and everything inside it; returns how many bookmarks and folders were deleted. */
   remove(id: string): number {
-    this.require(id)
-    const next = removeNode(this.nodes, id)
+    return this.removeMany([id])
+  }
+
+  /** Deletes items and everything inside them in one transaction; returns how many were deleted. */
+  removeMany(ids: readonly string[]): number {
+    for (const id of ids) this.require(id)
+    const next = removeNodes(this.nodes, ids)
     const removed = this.nodes.length - next.length
     this.commit(next)
     return removed
+  }
+
+  /**
+   * Sets the group of items on the bookmarks bar (null: no group). The group must exist and be
+   * saved (the database refers to it).
+   */
+  setGroup(ids: readonly string[], groupId: string | null): void {
+    const targets = new Set(ids)
+    for (const id of targets) {
+      if (this.require(id).parentId !== null) throw new BookmarkError('Only bookmarks and folders on the bookmarks bar have a group.')
+    }
+    this.commit(
+      this.nodes.map((node) => {
+        if (!targets.has(node.id)) return node
+        const { groupId: _previous, ...rest } = node
+        return groupId ? { ...rest, groupId } : rest
+      }),
+    )
+  }
+
+  /** Removes groups that no longer exist (their bookmarks keep existing, without a group). */
+  retainGroups(groupIds: ReadonlySet<string>): void {
+    if (!this.nodes.some((node) => node.groupId && !groupIds.has(node.groupId))) return
+    this.commit(
+      this.nodes.map((node) => {
+        if (!node.groupId || groupIds.has(node.groupId)) return node
+        const { groupId: _gone, ...rest } = node
+        return rest
+      }),
+    )
   }
 
   /**
@@ -290,6 +343,7 @@ export class BookmarkStore {
             url: node.url ?? null,
             icon: node.icon ?? null,
             addedAt: node.addedAt,
+            groupId: node.groupId ?? null,
           })),
         ),
       )
@@ -303,12 +357,20 @@ export class BookmarkStore {
         old.title !== node.title ||
         old.url !== node.url ||
         old.icon !== node.icon ||
+        old.groupId !== node.groupId ||
         oldPositions.get(node.id) !== position
       ) {
         queries.push(
           orm
             .update(bookmarks)
-            .set({ parentId: node.parentId, position, title: node.title, url: node.url ?? null, icon: node.icon ?? null })
+            .set({
+              parentId: node.parentId,
+              position,
+              title: node.title,
+              url: node.url ?? null,
+              icon: node.icon ?? null,
+              groupId: node.groupId ?? null,
+            })
             .where(eq(bookmarks.id, node.id)),
         )
       }

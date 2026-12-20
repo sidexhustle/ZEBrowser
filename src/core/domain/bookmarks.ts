@@ -19,6 +19,11 @@ export interface BookmarkNode {
   icon?: string
   /** When it was added (milliseconds since 1970). */
   addedAt: number
+  /**
+   * The account group whose bookmarks bars show it — only for items directly on the bar; items in
+   * a folder follow their folder. Without a group an item appears only in Settings › Bookmarks.
+   */
+  groupId?: string
 }
 
 export const BOOKMARK_LIMITS = {
@@ -207,6 +212,11 @@ export function folderChoices(nodes: readonly BookmarkNode[], excluding?: string
   ]
 }
 
+/** The first bookmark of an address in `groupId` (null: without a group) — the star shows it as bookmarked. */
+export function findInGroup(nodes: readonly BookmarkNode[], url: string, groupId: string | null): BookmarkNode | undefined {
+  return nodes.find((node) => node.kind === 'link' && node.url === url && groupOf(nodes, node.id) === groupId)
+}
+
 /** The first bookmark of an address (the star shows it as bookmarked). */
 export function findByUrl(nodes: readonly BookmarkNode[], url: string): BookmarkNode | undefined {
   return nodes.find((node) => node.kind === 'link' && node.url === url)
@@ -231,21 +241,69 @@ export function requireFolder(nodes: readonly BookmarkNode[], parentId: string |
   }
 }
 
+/** The group of an item: the group of the item on the bar that contains it (null: no group). */
+export function groupOf(nodes: readonly BookmarkNode[], id: string): string | null {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  let current = byId.get(id)
+  for (let steps = 0; current && current.parentId !== null && steps <= nodes.length; steps += 1) current = byId.get(current.parentId)
+  return current?.groupId ?? null
+}
+
+/** The items a bookmarks bar of an account of `groupId` shows directly (folders bring their contents). */
+export function barItems(nodes: readonly BookmarkNode[], groupId: string | null): BookmarkNode[] {
+  return groupId === null ? [] : nodes.filter((node) => node.parentId === null && node.groupId === groupId)
+}
+
+/** Whether a bar of an account of `groupId` shows the item (also inside a folder). */
+export function isShownIn(nodes: readonly BookmarkNode[], id: string, groupId: string | null): boolean {
+  return groupId !== null && groupOf(nodes, id) === groupId
+}
+
 /**
- * Moves a node into a folder (null: the bookmarks bar) at `index`: its position among the folder's
- * items once it has been taken out of its old place. A folder cannot go into itself or into one of
- * its subfolders.
+ * Moves items into a folder (null: the bookmarks bar) at `index` — their position among the
+ * folder's items once the moved items have been taken out — keeping their order in the tree.
+ * Items inside another moved folder go with it. A folder cannot go into itself or one of its
+ * subfolders. Items moved onto the bar keep the group they showed in; items moved into a folder
+ * follow that folder.
  */
+export function moveNodes(nodes: readonly BookmarkNode[], ids: readonly string[], parentId: string | null, index: number): BookmarkNode[] {
+  const wanted = new Set(ids)
+  for (const id of wanted) if (!nodes.some((node) => node.id === id)) throw new BookmarkError('This bookmark no longer exists.')
+  const ordered = inTreeOrder(nodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const inMoved = (node: BookmarkNode): boolean => {
+    for (let parent = node.parentId; parent !== null; parent = byId.get(parent)?.parentId ?? null) if (wanted.has(parent)) return true
+    return false
+  }
+  const moving = ordered.filter((node) => wanted.has(node.id) && !inMoved(node))
+  if (moving.length === 0) return [...nodes]
+  if (parentId !== null) {
+    if (moving.some((node) => subtreeIds(nodes, node.id).has(parentId))) throw new BookmarkError('A folder cannot be moved into itself.')
+  }
+  requireFolder(nodes, parentId, Math.max(...moving.map((node) => heightOf(nodes, node.id))))
+  const movedIds = new Set(moving.map((node) => node.id))
+  let result = nodes.filter((node) => !movedIds.has(node.id))
+  const siblings = childrenOf(result, parentId)
+  let at = Math.max(0, Math.min(index, siblings.length))
+  for (const node of moving) {
+    const { groupId: _ownGroup, ...rest } = node
+    const group = parentId === null ? groupOf(nodes, node.id) : null
+    result = insertNode(result, { ...rest, parentId, ...(group ? { groupId: group } : {}) }, at)
+    at += 1
+  }
+  return result
+}
+
+/** Moves a node into a folder (null: the bookmarks bar) at `index` (see `moveNodes`). */
 export function moveNode(nodes: readonly BookmarkNode[], id: string, parentId: string | null, index: number): BookmarkNode[] {
-  const node = nodes.find((item) => item.id === id)
-  if (!node) throw new BookmarkError('This bookmark no longer exists.')
-  if (parentId !== null && subtreeIds(nodes, id).has(parentId)) throw new BookmarkError('A folder cannot be moved into itself.')
-  requireFolder(nodes, parentId, heightOf(nodes, id))
-  return insertNode(
-    nodes.filter((item) => item.id !== id),
-    { ...node, parentId },
-    index,
-  )
+  return moveNodes(nodes, [id], parentId, index)
+}
+
+/** Removes items and everything inside them. */
+export function removeNodes(nodes: readonly BookmarkNode[], ids: readonly string[]): BookmarkNode[] {
+  const removed = new Set<string>()
+  for (const id of ids) for (const each of subtreeIds(nodes, id)) removed.add(each)
+  return nodes.filter((node) => !removed.has(node.id))
 }
 
 /** Removes a node and everything inside it. */
