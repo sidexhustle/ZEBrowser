@@ -108,7 +108,7 @@ Start Menu shortcut for the portable data root, with a stable identity and Toast
 It requires no installer or administrator privileges. Windows may still suppress banners.
 
 **Logs** (`data\logs\main.log`, rotated at 1 MB) record website origins only (for example
-`https://www.facebook.com`), never full addresses, page content, cookies or form data. They can
+`https://www.example.com`), never full addresses, page content, cookies or form data. They can
 contain local folder paths and internal account ids — check before sharing a log.
 
 ## Known limitations

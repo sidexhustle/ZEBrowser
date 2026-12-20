@@ -16,9 +16,9 @@ const config: WorkspaceConfig = {
     {
       id: 'acc-1',
       groupId: 'g-social',
-      siteId: 'facebook',
+      siteId: 'linkedin',
       name: 'Personal',
-      homeUrl: 'https://facebook.com/',
+      homeUrl: 'https://linkedin.com/',
       color: 'blue',
       avatar: { kind: 'initials', text: 'P' },
       neverSleep: false,
@@ -52,7 +52,7 @@ describe('configuration backups are untrusted input', () => {
 
 describe('addresses', () => {
   it('accepts web addresses and host names, rejects everything else', () => {
-    expect(normalizeUrl('facebook.com')).toBe('https://facebook.com/')
+    expect(normalizeUrl('linkedin.com')).toBe('https://linkedin.com/')
     expect(normalizeUrl('http://127.0.0.1:8080/x')).toBe('http://127.0.0.1:8080/x')
     expect(normalizeUrl('file:///C:/Windows/win.ini')).toBeNull()
     expect(normalizeUrl('javascript:alert(1)')).toBeNull()

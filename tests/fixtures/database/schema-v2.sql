@@ -59,15 +59,15 @@ CREATE TABLE `tabs` (
 );
 INSERT INTO groups (id, position, name, collapsed) VALUES ('grp-social', 0, 'Social', 0), ('grp-forum', 1, 'Forum', 1);
 INSERT INTO accounts (id, group_id, position, name, home_url, site_id, color, avatar, icon, never_sleep, notifications) VALUES
-  ('acc-fb-personal', 'grp-social', 0, 'Personal', 'https://facebook.com/', 'facebook', 'blue', '{"kind":"initials","text":"P"}', NULL, 0, 'all'),
-  ('acc-fb-business', 'grp-social', 1, 'Business', 'https://facebook.com/', 'facebook', 'indigo', '{"kind":"initials"}', 'briefcase', 1, 'badge-only'),
+  ('acc-social-personal', 'grp-social', 0, 'Personal', 'https://linkedin.com/', 'linkedin', 'blue', '{"kind":"initials","text":"P"}', NULL, 0, 'all'),
+  ('acc-social-business', 'grp-social', 1, 'Business', 'https://linkedin.com/', 'linkedin', 'indigo', '{"kind":"initials"}', 'briefcase', 1, 'badge-only'),
   ('acc-forum-main', 'grp-forum', 2, 'Main', 'https://forum.example/', 'oldsite', 'teal', '{"kind":"initials"}', NULL, 0, 'off');
 INSERT INTO tabs (id, account_id, position, url, title, active) VALUES
-  ('tab-1', 'acc-fb-personal', 0, 'https://facebook.com/', 'Facebook', 0),
-  ('tab-2', 'acc-fb-personal', 1, 'https://facebook.com/messages/', 'Messenger', 1),
+  ('tab-1', 'acc-social-personal', 0, 'https://linkedin.com/', 'LinkedIn', 0),
+  ('tab-2', 'acc-social-personal', 1, 'https://linkedin.com/messages/', 'Messages', 1),
   ('tab-3', 'acc-forum-main', 0, 'https://forum.example/', 'Forum', 1);
 INSERT INTO settings (key, value) VALUES ('adblock', 'false'), ('sleepAfterMinutes', '30'), ('theme', '"light"'), ('sidebarWidth', '280');
-INSERT INTO site_permissions (account_id, origin, permission, allow, decided_at) VALUES ('acc-fb-personal', 'https://facebook.com', 'notifications', 1, 1797600000000);
+INSERT INTO site_permissions (account_id, origin, permission, allow, decided_at) VALUES ('acc-social-personal', 'https://linkedin.com', 'notifications', 1, 1797600000000);
 INSERT INTO meta (key, value) VALUES ('initialized', '1'), ('lastAccountId', 'acc-forum-main');
 CREATE TABLE `saved_logins` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -81,5 +81,5 @@ CREATE TABLE `saved_logins` (
 );
 CREATE UNIQUE INDEX `saved_logins_account_origin_username` ON `saved_logins` (`account_id`,`origin`,`username`);
 INSERT INTO saved_logins (id, account_id, origin, username, secret, created_at, updated_at) VALUES
-  ('login-fixture-1', 'acc-fb-personal', 'https://www.facebook.com', 'synthetic.user@example.com', 'AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA', 1797600000000, 1797600000000);
+  ('login-fixture-1', 'acc-social-personal', 'https://www.linkedin.com', 'synthetic.user@example.com', 'AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA', 1797600000000, 1797600000000);
 PRAGMA user_version = 2;

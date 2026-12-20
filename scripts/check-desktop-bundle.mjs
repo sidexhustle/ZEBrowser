@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 export function mockMarkers() {
   const source = readFileSync(resolve('src/renderer/mocks/datasets.ts'), 'utf8')
-  const ids = [...source.matchAll(/\bid: '((?:fb|rd|ig|li)-[a-z-]+)'/gu)].map((match) => match[1])
+  const ids = [...source.matchAll(/\bid: '((?:so|fo|ig|li)-[a-z-]+)'/gu)].map((match) => match[1])
   // Guards against a vacuous check after the dataset changes shape.
   if (ids.length < 8) throw new Error(`Expected synthetic account ids in datasets.ts, found ${ids.length}.`)
   return ids

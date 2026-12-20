@@ -7,8 +7,6 @@ import type { Account, SiteId, SiteProfile } from './types'
  * used by the prototype.
  */
 export const SITES: Record<SiteId, SiteProfile> = {
-  facebook: { id: 'facebook', name: 'Facebook', domain: 'facebook.com', icon: 'users', color: 'blue', template: 'social' },
-  reddit: { id: 'reddit', name: 'Reddit', domain: 'reddit.com', icon: 'messages', color: 'orange', template: 'forum' },
   instagram: { id: 'instagram', name: 'Instagram', domain: 'instagram.com', icon: 'camera', color: 'pink', template: 'gallery' },
   linkedin: { id: 'linkedin', name: 'LinkedIn', domain: 'linkedin.com', icon: 'briefcase', color: 'indigo', template: 'professional' },
   ebay: { id: 'ebay', name: 'eBay', domain: 'ebay.com', icon: 'shopping', color: 'amber', template: 'gallery' },

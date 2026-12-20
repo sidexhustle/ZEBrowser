@@ -7,12 +7,16 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+### Changed
+- Fewer websites are recognized by name: now Instagram, LinkedIn, eBay and X. Accounts of other
+  websites show their address and a globe icon; they stay signed in and keep their settings.
+
 ## [1.4.1] — 2026-12-20
 
 ### Changed
 - ZE Browser moved to this repository (#89): updates come from here. Copies before 1.4.1 do not
   look here — update them once by dragging the 1.4.1 ZIP onto `Update.bat` (data is kept).
-- Websites recognized by name: Facebook, Reddit, Instagram, LinkedIn, eBay and X. Accounts of other
+- A shorter list of websites is recognized by name. Accounts of other
   websites — including websites recognized by earlier versions — show their address and a globe
   icon; they stay signed in and keep their settings.
 - The interface prototype's demo accounts and pages, and the test data, are neutral and in English.

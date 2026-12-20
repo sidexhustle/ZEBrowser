@@ -10,8 +10,8 @@ Lets the user create, recognise, organise and remove the website accounts shown 
 The system SHALL create an account from a name and a home page address of any website, detect known websites from the address, place it in the chosen group (or a new default group when none exists), make it active and open its home page.
 
 #### Scenario: First account
-- **WHEN** the user adds the first account with name "Personal" and address "facebook.com"
-- **THEN** a group is created, the account appears in the sidebar as active and its page opens at https://facebook.com/
+- **WHEN** the user adds the first account with name "Personal" and address "example.com"
+- **THEN** a group is created, the account appears in the sidebar as active and its page opens at https://example.com/
 
 #### Scenario: Invalid address
 - **WHEN** the user enters an address that is not a web address

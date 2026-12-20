@@ -9,7 +9,7 @@ export const LOGIN_LIMITS = { username: 256, password: 1024, perAccount: 500 } a
 export interface SavedLoginInfo {
   id: string
   accountId: string
-  /** Exact website origin, e.g. https://www.facebook.com. */
+  /** Exact website origin, e.g. https://www.example.com. */
   origin: string
   username: string
   updatedAt: number

@@ -10,17 +10,19 @@ const OUT = join(ROOT, 'docs', 'screenshots')
 /** Synthetic workspace: several accounts per website (names only; these accounts stay asleep). */
 const GROUPS = [
   {
-    id: 'grp-facebook',
-    name: 'Facebook',
-    site: 'facebook',
-    url: 'https://facebook.com/',
+    id: 'grp-social',
+    key: 'social',
+    name: 'Social',
+    site: 'x',
+    url: 'https://x.com/',
     names: ['Personal', 'Business', 'Marketplace', 'Gaming', 'Community', 'Secondary'],
   },
   {
-    id: 'grp-reddit',
-    name: 'Reddit',
-    site: 'reddit',
-    url: 'https://www.reddit.com/',
+    id: 'grp-forum',
+    key: 'forum',
+    name: 'Forum',
+    site: 'custom:forum.example',
+    url: 'https://forum.example/',
     names: ['Main', 'Technology', 'Investment', 'Entertainment', 'Discussion', 'Secondary'],
   },
 ]
@@ -45,7 +47,7 @@ function seed(dataDir: string, origin: string) {
   GROUPS.forEach((entry, groupIndex) => {
     group.run(entry.id, groupIndex, entry.name)
     entry.names.forEach((name, index) => {
-      const id = `acc-${entry.site}-${index + 1}`
+      const id = `acc-${entry.key}-${index + 1}`
       account.run(id, entry.id, position, name, entry.url, entry.site, COLORS[(position * 5) % COLORS.length], index === 0 ? 1 : 0)
       tab.run(`tab-${id}`, id, 0, entry.url, entry.name, 1)
       position += 1

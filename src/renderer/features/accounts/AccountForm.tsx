@@ -45,7 +45,7 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
   const urlError = !draft.homeUrl.trim()
     ? 'Enter the home page address.'
     : !url
-      ? 'This is not a valid web address (example: facebook.com).'
+      ? 'This is not a valid web address (example: example.com).'
       : null
   const detected = url ? getSite(detectSiteId(url)) : null
 
@@ -110,7 +110,7 @@ export function AccountForm({ initial, accountId, submitLabel, onSubmit, onCance
             <Input
               id="account-url"
               value={draft.homeUrl}
-              placeholder="facebook.com"
+              placeholder="example.com"
               onChange={(event) => update({ homeUrl: event.target.value })}
             />
           </Field>

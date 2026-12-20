@@ -20,7 +20,7 @@ Last update: 2026-12-20, v1.4.1 (fresh repository start).
 
 **v1.4.1 (current)** — the project moved to a fresh repository, `sidexhustle/ZEBrowser` (#89):
 new history starting at 1.4.1, issues #1–#88 imported as closed records in their original numbers
-(see AGENTS.md § 2), update source `RELEASE_REPOSITORY` = `sidexhustle/ZEBrowser`. Websites recognized by name are Facebook, Reddit, Instagram, LinkedIn, eBay and X;
+(see AGENTS.md § 2), update source `RELEASE_REPOSITORY` = `sidexhustle/ZEBrowser`. Websites recognized by name are Instagram, LinkedIn, eBay and X (shortened again after 1.4.1);
 accounts saved with a site id that is no longer known are re-identified from their address when
 loaded (`currentSiteId`). Demo and test data are neutral and in English. Installations older than
 1.4.1 look for updates in the previous location: they update once by hand (ZIP onto `Update.bat`).

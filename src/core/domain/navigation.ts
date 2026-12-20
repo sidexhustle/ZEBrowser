@@ -34,7 +34,7 @@ export function isWebUrl(url: string): boolean {
   }
 }
 
-/** Origin shown to the user in prompts (e.g. "https://www.facebook.com"); falls back to the raw text. */
+/** Origin shown to the user in prompts (e.g. "https://www.example.com"); falls back to the raw text. */
 export function originOf(url: string): string {
   try {
     const parsed = new URL(url)

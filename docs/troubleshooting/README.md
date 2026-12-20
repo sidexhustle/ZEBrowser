@@ -5,7 +5,7 @@ Common problems and what to do. Log file: `data\logs\main.log` inside the ZE Bro
 `.local\dev-data` in the repository.
 
 Before sharing a log, look through it: it records website origins (for example
-`https://www.facebook.com`), never full addresses, but it can contain local folder paths.
+`https://www.example.com`), never full addresses, but it can contain local folder paths.
 
 ## Using ZE Browser
 

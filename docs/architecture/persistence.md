@@ -185,9 +185,9 @@ optional `passwords` object; version 1 files (1.0.x) still import.
       {
         "id": "acc-personal",
         "groupId": "g-social",
-        "siteId": "facebook",
+        "siteId": "custom:example.com",
         "name": "Personal",
-        "homeUrl": "https://facebook.com/",
+        "homeUrl": "https://example.com/",
         "color": "blue",
         "avatar": { "kind": "initials", "text": "P" },
         "neverSleep": false,

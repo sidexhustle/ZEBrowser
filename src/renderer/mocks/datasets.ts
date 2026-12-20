@@ -80,10 +80,10 @@ export function buildWorkspace(groupSeeds: GroupSeed[], activeAccountId: Account
   return { groups, accounts, sessions, activeAccountId, settings: { ...DEFAULT_SETTINGS }, blockedCount: 1284 }
 }
 
-const FB_TABS = {
-  feed: { path: '/', title: 'Facebook' },
+const SOCIAL_TABS = {
+  feed: { path: '/', title: 'Home' },
   marketplace: { path: '/marketplace/', title: 'Marketplace' },
-  messages: { path: '/messages/t/', title: 'Messenger' },
+  messages: { path: '/messages/t/', title: 'Messages' },
   group: { path: '/groups/city-devs/', title: 'City Developers | Group' },
   notifications: { path: '/notifications/', title: 'Notifications' },
   pages: { path: '/pages/manage/', title: 'Manage Pages' },
@@ -92,16 +92,19 @@ const FB_TABS = {
   watch: { path: '/watch/', title: 'Watch' },
 } satisfies Record<string, TabSeed>
 
+/** Demo community forum on a reserved example domain (shown with the forum mock page). */
+const FORUM_SITE = 'custom:forum.example'
+
 const FORUM_TABS = {
-  home: { path: '/', title: 'Reddit' },
-  news: { path: '/r/worldnews/', title: 'World news' },
-  ram: { path: '/r/buildapc/comments/ddr5_ram_deals/', title: 'DDR5 RAM deals at the end of the year' },
-  build: { path: '/r/buildapc/', title: 'PC build advice' },
-  stocks: { path: '/r/investing/comments/stocks_2027/', title: 'Questions about investing in stocks in 2027' },
-  gold: { path: '/r/investing/comments/gold_price_today/', title: 'Gold price today — live updates' },
-  music: { path: '/r/listentothis/comments/weekend_chill/', title: 'Weekend chill music ♪', audible: true },
-  movies: { path: '/r/movies/', title: 'Movies' },
-  chat: { path: '/r/casualconversation/', title: 'Casual conversation™' },
+  home: { path: '/', title: 'Community forum' },
+  news: { path: '/c/worldnews/', title: 'World news' },
+  ram: { path: '/c/buildapc/comments/ddr5_ram_deals/', title: 'DDR5 RAM deals at the end of the year' },
+  build: { path: '/c/buildapc/', title: 'PC build advice' },
+  stocks: { path: '/c/investing/comments/stocks_2027/', title: 'Questions about investing in stocks in 2027' },
+  gold: { path: '/c/investing/comments/gold_price_today/', title: 'Gold price today — live updates' },
+  music: { path: '/c/music/comments/weekend_chill/', title: 'Weekend chill music ♪', audible: true },
+  movies: { path: '/c/movies/', title: 'Movies' },
+  chat: { path: '/c/casualconversation/', title: 'Casual conversation™' },
   bookmarks: { path: '/user/me/saved/', title: 'Saved' },
 } satisfies Record<string, TabSeed>
 
@@ -110,84 +113,84 @@ export function createDefaultWorkspace(): MockSnapshot {
   return buildWorkspace(
     [
       {
-        id: 'g-facebook',
-        name: 'Facebook',
+        id: 'g-social',
+        name: 'Social',
         accounts: [
           {
-            id: 'fb-personal',
+            id: 'so-personal',
             name: 'Personal',
-            siteId: 'facebook',
+            siteId: 'x',
             color: 'blue',
             avatar: { kind: 'image', src: duskAvatar },
-            tabs: [FB_TABS.feed, FB_TABS.marketplace, FB_TABS.messages, FB_TABS.group],
+            tabs: [SOCIAL_TABS.feed, SOCIAL_TABS.marketplace, SOCIAL_TABS.messages, SOCIAL_TABS.group],
             unread: 3,
           },
           {
-            id: 'fb-business',
+            id: 'so-business',
             name: 'Business',
-            siteId: 'facebook',
+            siteId: 'x',
             color: 'teal',
-            tabs: [FB_TABS.pages, FB_TABS.ads, FB_TABS.messages],
+            tabs: [SOCIAL_TABS.pages, SOCIAL_TABS.ads, SOCIAL_TABS.messages],
             unread: 12,
           },
           {
-            id: 'fb-marketplace',
+            id: 'so-marketplace',
             name: 'Marketplace',
-            siteId: 'facebook',
+            siteId: 'x',
             color: 'amber',
-            tabs: [FB_TABS.marketplace, FB_TABS.messages],
+            tabs: [SOCIAL_TABS.marketplace, SOCIAL_TABS.messages],
             activity: true,
           },
-          { id: 'fb-gaming', name: 'Gaming', siteId: 'facebook', color: 'violet', tabs: [FB_TABS.live, FB_TABS.feed] },
+          { id: 'so-gaming', name: 'Gaming', siteId: 'x', color: 'violet', tabs: [SOCIAL_TABS.live, SOCIAL_TABS.feed] },
           {
-            id: 'fb-community',
+            id: 'so-community',
             name: 'Community',
-            siteId: 'facebook',
+            siteId: 'x',
             color: 'green',
-            tabs: [FB_TABS.group, FB_TABS.notifications],
+            tabs: [SOCIAL_TABS.group, SOCIAL_TABS.notifications],
             sleeping: true,
           },
-          { id: 'fb-secondary', name: 'Secondary', siteId: 'facebook', color: 'slate', tabs: [FB_TABS.feed], sleeping: true },
+          { id: 'so-secondary', name: 'Secondary', siteId: 'x', color: 'slate', tabs: [SOCIAL_TABS.feed], sleeping: true },
         ],
       },
       {
-        id: 'g-reddit',
-        name: 'Reddit',
+        id: 'g-forum',
+        name: 'Forum',
         accounts: [
           {
-            id: 'rd-main',
+            id: 'fo-main',
             name: 'Main',
-            siteId: 'reddit',
+            siteId: FORUM_SITE,
             color: 'red',
             avatar: { kind: 'image', src: tideAvatar },
             tabs: [FORUM_TABS.home, FORUM_TABS.ram, FORUM_TABS.chat],
             unread: 5,
           },
           {
-            id: 'rd-technology',
+            id: 'fo-technology',
             name: 'Technology',
-            siteId: 'reddit',
+            siteId: FORUM_SITE,
             color: 'cyan',
             tabs: [FORUM_TABS.build, FORUM_TABS.ram, FORUM_TABS.news],
             activity: true,
           },
           {
-            id: 'rd-investment',
+            id: 'fo-investment',
             name: 'Investment',
-            siteId: 'reddit',
+            siteId: FORUM_SITE,
             color: 'lime',
             tabs: [FORUM_TABS.stocks, FORUM_TABS.gold],
             unread: 1,
           },
           {
-            id: 'rd-entertainment',
+            id: 'fo-entertainment',
             name: 'Entertainment',
-            siteId: 'reddit',
+            siteId: FORUM_SITE,
             color: 'pink',
             tabs: [FORUM_TABS.music, FORUM_TABS.movies],
           },
-          { id: 'rd-discussion', name: 'Discussion', siteId: 'reddit', color: 'indigo', tabs: [FORUM_TABS.chat], sleeping: true },
-          { id: 'rd-secondary', name: 'Secondary', siteId: 'reddit', color: 'orange', tabs: [FORUM_TABS.bookmarks] },
+          { id: 'fo-discussion', name: 'Discussion', siteId: FORUM_SITE, color: 'indigo', tabs: [FORUM_TABS.chat], sleeping: true },
+          { id: 'fo-secondary', name: 'Secondary', siteId: FORUM_SITE, color: 'orange', tabs: [FORUM_TABS.bookmarks] },
         ],
       },
       {
@@ -228,7 +231,7 @@ export function createDefaultWorkspace(): MockSnapshot {
         ],
       },
     ],
-    'fb-personal',
+    'so-personal',
   )
 }
 
@@ -265,16 +268,23 @@ function stressAccounts(prefix: string, siteId: string, names: string[], tabs: T
 
 /** Stress dataset: 38 accounts in 8 groups, including long and accented names. */
 export function createStressWorkspace(): MockSnapshot {
-  const fbTabs = [FB_TABS.feed, FB_TABS.marketplace, FB_TABS.messages, FB_TABS.group, FB_TABS.notifications, FB_TABS.watch]
+  const socialTabs = [
+    SOCIAL_TABS.feed,
+    SOCIAL_TABS.marketplace,
+    SOCIAL_TABS.messages,
+    SOCIAL_TABS.group,
+    SOCIAL_TABS.notifications,
+    SOCIAL_TABS.watch,
+  ]
   const forumTabs = [FORUM_TABS.home, FORUM_TABS.ram, FORUM_TABS.chat, FORUM_TABS.build, FORUM_TABS.news]
   const workspace = buildWorkspace(
     [
       {
-        id: 'g-facebook',
-        name: 'Facebook',
+        id: 'g-social',
+        name: 'Social',
         accounts: stressAccounts(
-          'fb',
-          'facebook',
+          'so',
+          'x',
           [
             'Personal',
             'Business',
@@ -285,16 +295,16 @@ export function createStressWorkspace(): MockSnapshot {
             'Marketplace — downtown electronics resale',
             'Jean-Luc Péron — secondary account no. 2',
           ],
-          fbTabs,
+          socialTabs,
           0,
         ),
       },
       {
-        id: 'g-reddit',
-        name: 'Reddit',
+        id: 'g-forum',
+        name: 'Forum',
         accounts: stressAccounts(
-          'rd',
-          'reddit',
+          'fo',
+          FORUM_SITE,
           ['Main', 'Technology', 'Investment', 'Entertainment', 'Discussion', 'Secondary', 'Daily news digest', 'PC build advice'],
           forumTabs,
           3,
@@ -360,7 +370,7 @@ export function createStressWorkspace(): MockSnapshot {
         name: 'Testing & QA — very long group name for layout checks',
         accounts: stressAccounts(
           'qa',
-          'facebook',
+          'x',
           [
             'Customer support (night shift, weekend rota)',
             'QA 1',
@@ -368,33 +378,33 @@ export function createStressWorkspace(): MockSnapshot {
             'QA 3',
             'Regression test account with an extremely long descriptive name',
           ],
-          fbTabs,
+          socialTabs,
           7,
         ),
       },
     ],
-    'fb-1',
+    'so-1',
   )
   // The active account has many tabs to exercise tab overflow.
   const manyTabs: TabSeed[] = [
-    FB_TABS.feed,
-    FB_TABS.marketplace,
-    FB_TABS.messages,
-    FB_TABS.group,
-    FB_TABS.notifications,
-    FB_TABS.watch,
+    SOCIAL_TABS.feed,
+    SOCIAL_TABS.marketplace,
+    SOCIAL_TABS.messages,
+    SOCIAL_TABS.group,
+    SOCIAL_TABS.notifications,
+    SOCIAL_TABS.watch,
     { path: '/events/', title: 'Events' },
     { path: '/memories/', title: 'Memories' },
     { path: '/saved/', title: 'Saved items' },
-    FB_TABS.pages,
-    FB_TABS.ads,
+    SOCIAL_TABS.pages,
+    SOCIAL_TABS.ads,
     { path: '/friends/', title: 'Friends' },
     { path: '/settings/', title: 'Settings & privacy' },
     { path: '/marketplace/item/7731/', title: '27-inch 2K monitor — 8 months of warranty left' },
   ]
-  const active = workspace.sessions['fb-1']
+  const active = workspace.sessions['so-1']
   active.sleeping = false
-  active.tabs = manyTabs.map((seed, index) => buildTab('fb-1', index, 'facebook.com', seed))
+  active.tabs = manyTabs.map((seed, index) => buildTab('so-1', index, 'x.com', seed))
   active.activeTabId = active.tabs[2].id
   return workspace
 }

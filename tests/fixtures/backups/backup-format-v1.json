@@ -8,9 +8,9 @@
       {
         "id": "acc-personal",
         "groupId": "g-social",
-        "siteId": "facebook",
+        "siteId": "linkedin",
         "name": "Personal",
-        "homeUrl": "https://facebook.com/",
+        "homeUrl": "https://linkedin.com/",
         "color": "blue",
         "avatar": { "kind": "initials", "text": "P" },
         "neverSleep": false,

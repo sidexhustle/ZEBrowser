@@ -47,9 +47,9 @@ const record = (name: string): WorkspaceRecord => ({
     {
       id: 'a1',
       groupId: 'g1',
-      siteId: 'facebook',
+      siteId: 'linkedin',
       name,
-      homeUrl: 'https://facebook.com/',
+      homeUrl: 'https://linkedin.com/',
       color: 'blue',
       avatar: { kind: 'initials', text: 'P' },
       neverSleep: false,
