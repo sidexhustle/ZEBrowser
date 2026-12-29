@@ -143,6 +143,9 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 - Intermittent, seen once (2026-12-20, local `verify:release`): `addAccountViaUi` created an account whose
   address had lost its last character (`/signin?acct=` instead of `…acct=A`); 20 repeats passed. If it
   recurs, make the helper fill until both fields hold the full text, like `signInToTestSite`.
+- Intermittent, seen once (2026-12-29, local `verify:release`): two tests in `bookmarks.spec.ts` hovered a folder
+  in a bookmarks menu and its submenu did not open; 20 repeats on the branch and 20 on `main` passed. Cause
+  not found (possibly the real mouse over the test window): leave the mouse alone during local runs.
 - Tab windows in tests: `ze.moveTabToWindow()`, `ze.tabWindow()` (its interface as a Playwright
   page), `ze.viewWindows()`. A closing window's web contents may already be destroyed while
   `BrowserWindow.isDestroyed()` is still false — guard both in `app.evaluate` helpers.
