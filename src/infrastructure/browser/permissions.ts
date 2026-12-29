@@ -64,6 +64,8 @@ export interface PermissionControllerDeps {
   /** The user's notification preferences (app-wide switch and the account's setting). */
   allowsNotifications: (accountId: string) => boolean
   hasNotificationBridge: (contents: WebContents) => boolean
+  /** A hidden page of the sign-in check: refused without asking, as nobody sees who asks. */
+  isHiddenPage: (contents: WebContents) => boolean
   /** The tab a question from these web contents belongs to (shown in that tab's window). */
   questionTabOf: (contents: WebContents) => string | undefined
   onChange: () => void
@@ -87,6 +89,7 @@ export class PermissionController {
     ses.setPermissionRequestHandler((contents, permission, callback, details) => {
       const requestingUrl = 'requestingUrl' in details && details.requestingUrl ? details.requestingUrl : contents.getURL()
       const origin = originOf(requestingUrl)
+      if (this.deps.isHiddenPage(contents)) return callback(false)
       if (ALWAYS_ALLOWED.has(permission)) return callback(true)
       if (permission === 'openExternal') {
         const url = 'externalURL' in details && typeof details.externalURL === 'string' ? details.externalURL : ''
@@ -130,6 +133,7 @@ export class PermissionController {
       )
     })
     ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
+      if (contents && this.deps.isHiddenPage(contents)) return false
       if (ALWAYS_ALLOWED.has(permission)) return true
       if (!ASKABLE[permission]) return false
       // Also consulted when a page shows a notification, so earlier permission no longer applies.
@@ -165,6 +169,7 @@ export class PermissionController {
   }
 
   canNotify(contents: WebContents, accountId: string, origin: string): boolean {
+    if (this.deps.isHiddenPage(contents)) return false
     if (!this.deps.allowsNotifications(accountId) || !this.deps.hasNotificationBridge(contents)) return false
     const remembered = this.deps.store.get(accountId, origin, 'notifications')
     if (remembered !== undefined) return remembered

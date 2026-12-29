@@ -104,6 +104,7 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
       ['bookmarks:moveMany', { bookmarkIds: [], parentId: null, index: 0 }],
       ['tab:closeSide', { accountId: 'a', tabId: 't', side: 'middle' }],
       ['bookmarks:update', { bookmarkId: 'bm-1', icon: 'x'.repeat(5000) }],
+      ['signin:check', { accountId: '../../Windows' }],
     ] as const) {
       try {
         await bridge.invoke(command, payload)
@@ -118,6 +119,7 @@ test('the main process rejects malformed and unknown commands', async ({ ze }) =
     'Invalid request.',
     'Invalid request.',
     'Unknown command.',
+    'Invalid request.',
     'Invalid request.',
     'Invalid request.',
     'Invalid request.',
@@ -336,6 +338,8 @@ test('a tab window’s interface may only act on its own tab and receives only t
   expect(await attempt('bookmarks:openAll', { bookmarkId: 'bm-1' })).toBe('Not allowed.')
   expect(await attempt('tab:closeSide', { accountId: accountA.id, tabId: 'tab-1', side: 'left' })).toBe('Not allowed.')
   expect(await attempt('backup:export', { includePasswords: false })).toBe('Not allowed.')
+  expect(await attempt('signin:check', {})).toBe('Not allowed.')
+  expect(await attempt('signin:open', { accountId: accountA.id })).toBe('Not allowed.')
   expect(await attempt('settings:update', { patch: { adblock: false } })).toBe('Not allowed.')
   expect(await attempt('logins:reveal', { loginId: 'login-1' })).toBe('Not allowed.')
   expect(await attempt('tab:openWindow', { accountId: accountA.id, tabId: other.id })).toBe('Not allowed.')

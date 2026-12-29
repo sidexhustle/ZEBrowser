@@ -7,6 +7,16 @@ before this repository was created, and the issue numbers below refer to the imp
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-29
+
+### Added
+- **Find accounts that are not signed in** (#114): Settings › Manage accounts › *Show accounts not
+  signed in* looks at the website of every account in the background and lists those that ask you to
+  sign in. *Open* shows the account's website; *Check again* checks one account after you signed in.
+  Accounts that could not be checked (for example a website that does not answer) are listed with
+  the reason. Sleeping accounts stay asleep, nothing is typed or sent, and the app checks only when
+  you click.
+
 ## [1.8.0] — 2026-12-20
 
 ### Added

@@ -31,9 +31,10 @@ owner decision recorded in [PRODUCT.md](PRODUCT.md).
     for the Windows user, and filled only when the user chooses it in the app's toolbar (owner decision
     2026-12-19, decision 0014). Cookies and other login state never leave Chromium's storage.
 14. The only network traffic initiated by the application itself (not by websites) is the
-    owner-triggered update check, ad-block filter downloads, and an image the user asks to download
+    owner-triggered update check, ad-block filter downloads, an image the user asks to download
     from a link (account picture, bookmark icon — owner decision 2026-12-20): without cookies, only
-    from the internet (never this computer or the local network), at most 5 MB.
+    from the internet (never this computer or the local network), at most 5 MB; and the accounts' own
+    websites when the user starts the check for accounts that are not signed in (#114).
 15. Web content runs sandboxed with context isolation; web pages never get Node.js access.
 16. Website permissions (camera, microphone, notifications, location…) are asked, never silently granted; a duplicated
     account starts with its original's remembered answers (owner decision 2026-12-20).
@@ -63,7 +64,8 @@ owner decision recorded in [PRODUCT.md](PRODUCT.md).
 
 ## Performance
 26. Accounts not used since start-up are not loaded until selected (lazy loading); tabs that were
-    open in their own windows reopen with their pages.
+    open in their own windows reopen with their pages. The sign-in check the user starts looks at them
+    in the background without waking them (#114).
 27. Idle accounts can sleep automatically; accounts can be excluded ("never sleep").
 28. Switching to an awake account is instant (no reload).
 

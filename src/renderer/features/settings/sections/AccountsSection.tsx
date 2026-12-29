@@ -6,16 +6,19 @@ import { AccountAvatar } from '@/features/accounts/AccountAvatar'
 import { draftFromAccount } from '@/features/accounts/account-draft'
 import { AccountForm } from '@/features/accounts/AccountForm'
 import { IconButton } from '@/features/browser/IconButton'
+import { isDesktop } from '@/platform/bridge'
 import { useAvatarTexts, useGroupedAccounts } from '@/state/selectors'
 import { useUi } from '@/state/ui-store'
 import { useWorkspace } from '@/state/workspace-store'
 import { SectionTitle } from '../SettingRow'
+import { SignInCheckRows } from './SignInCheckRows'
 
 /** Manage accounts: order with up/down, edit inline (explicit Save), delete. */
 export function AccountsSection() {
   const grouped = useGroupedAccounts()
   const avatarTexts = useAvatarTexts()
   const groups = useWorkspace((state) => state.groups)
+  const hasAccounts = useWorkspace((state) => state.accounts.length > 0)
   const { moveAccount, updateAccount } = useWorkspace.getState()
   const { setAccountDialog, setDeleteAccount, setClearDataAccount, setUnsavedChanges, toast } = useUi.getState()
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -37,6 +40,7 @@ export function AccountsSection() {
           <Plus /> Add account
         </Button>
       </div>
+      {isDesktop && hasAccounts && <SignInCheckRows />}
       {grouped.map(({ group, accounts }) => (
         <section key={group.id} className="pb-5">
           <h3 className="pb-2 text-label font-semibold tracking-wide text-fg-subtle uppercase">
