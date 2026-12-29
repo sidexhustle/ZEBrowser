@@ -103,6 +103,7 @@ export function createDesktopWorkspaceStore(bridge: ZeBridge): UseBoundStore<Sto
       app: state.app,
       notificationStatus: state.notificationStatus,
       updates: state.updates,
+      signInCheck: state.signInCheck,
       // Sent only when they changed.
       ...(state.bookmarks ? { bookmarks: state.bookmarks } : {}),
     })

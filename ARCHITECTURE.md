@@ -73,7 +73,7 @@ flowchart TB
 | Layer | Contains | May import |
 |---|---|---|
 | `src/core` | Domain types and pure rules (`domain/`), the typed IPC contract (`ipc/`), keyboard shortcuts | Nothing else — no Electron, Node.js built-ins or React |
-| `src/modules` | Application logic: `workspace/` (service and ports), `sleep/`, `notifications/`, `performance/` | `core` — no Electron, Node.js built-ins, React or adblock library |
+| `src/modules` | Application logic: `workspace/` (service and ports), `sign-in/`, `sleep/`, `notifications/`, `performance/` | `core` — no Electron, Node.js built-ins, React or adblock library |
 | `src/infrastructure` | Adapters: `browser/`, `adblock/`, `backup/`, `bookmarks/`, `images/`, `ipc/`, `persistence/`, `platform/` | `core`, `modules`, Electron, Node.js, libraries — not `bootstrap`, `preload`, `renderer` |
 | `src/bootstrap` | `main.ts` (composition root), `main-window.ts`, `app-protocol.ts` | The layers it wires |
 | `src/preload` | `index.ts`: UI `window.ze`; `notifications.ts`: closed-over notification-only API for registered remote main frames | `core` and Electron's bridge APIs |
@@ -204,6 +204,14 @@ sequenceDiagram
   in `src/core/domain/images.ts`, plus a DNS lookup); the bytes are accepted by their signature and
   header size (`imageInfo`). The UI fits the returned `data:` URL with a canvas (`avatarFromImage`,
   `smallIcon`) and keeps it only when the form is saved.
+- **Sign-in check** (Settings › Manage accounts, main window only): `signin:check` → `SignInCheck`
+  (`src/modules/sign-in/`; three accounts at a time, results in memory, pushed as
+  `AppState.signInCheck`) → `SignInProber` reads the open page of an awake account
+  (`ViewEngine.openPageOn`) or loads the home page in a hidden `BrowserWindow` of the account's
+  session and destroys it afterwards. The page is read in an isolated world; the rules (labels,
+  sign-in addresses, how long a finding must hold) are in `src/core/domain/sign-in.ts`. Hidden pages
+  are refused every permission, download, popup, dialog and passkey. `SignInCheck.forget` runs before
+  an account's data is deleted or cleared; `signin:open` shows the account's website.
 - **Backups** (`BackupService`): export adds bookmarks (`backupBookmarks`), the open tabs from the
   runtime and the permission answers; import places the bookmarks with `placeImport` and checks
   them with `BookmarkStore.checkInsert` before anything changes, makes a database copy
@@ -296,6 +304,7 @@ Senders are the main window's interface or a tab window's (which may only send
 | Images | `image:download` (main window: an image the user pasted the link of) |
 | Saved passwords | `logins:fill`, `logins:saveFromPage` (only the page shown in the sender's window: the active tab of the active account, or a tab window's own tab), `logins:delete`, `logins:reveal` (Show/Copy in the main window's UI) |
 | Bookmarks | `bookmarks:add`, `bookmarks:addFolder`, `bookmarks:addTab`, `bookmarks:update` (also the icon), `bookmarks:pageIcon`, `bookmarks:move`, `bookmarks:moveMany`, `bookmarks:delete`, `bookmarks:deleteMany`, `bookmarks:setGroup`, `bookmarks:openAll`, `bookmarks:import`, `bookmarks:export` (main window); `bookmarks:open` (also tab windows, in their own tab) |
+| Sign-in check | `signin:check` (all accounts, or one again), `signin:stop`, `signin:open` (main window) |
 | Other | `adblock:update`, `app:openDataFolder`, `app:createDesktopShortcut` (portable Windows build), `performance:memory` |
 | Windows notifications | `notifications:enableWindows`, `notifications:disableWindows` |
 | Manual updates | `updates:check`, `updates:install`, `updates:openRelease` |
@@ -408,6 +417,7 @@ new issue and a demonstrated need:
 | Adblock | `src/infrastructure/adblock/adblock-service.ts` |
 | Export and import | `src/core/domain/backup.ts`, `src/infrastructure/backup/backup-service.ts` |
 | Images from links (rules, download, fitting) | `src/core/domain/images.ts`, `src/infrastructure/images/image-downloader.ts`, `src/renderer/features/images/ImageLinkField.tsx`, `src/renderer/features/accounts/avatar-image.ts` |
+| Accounts that are not signed in (rules, queue, hidden pages, list) | `src/core/domain/sign-in.ts`, `src/modules/sign-in/sign-in-check.ts`, `src/infrastructure/browser/sign-in-prober.ts`, `src/renderer/features/settings/sections/SignInCheckRows.tsx` |
 | Bookmarks (tree rules, Chrome/Edge files, store, bar, star, manager) | `src/core/domain/bookmarks.ts`, `src/core/domain/bookmark-html.ts`, `src/infrastructure/persistence/bookmark-store.ts`, `src/infrastructure/bookmarks/`, `src/renderer/features/bookmarks/`, `src/renderer/features/settings/sections/BookmarksSection.tsx` |
 | Database, migrations, repositories | `src/infrastructure/persistence/` |
 | Data folder and logging | `src/infrastructure/platform/` |

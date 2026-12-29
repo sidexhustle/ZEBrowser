@@ -11,6 +11,7 @@ import {
 import { BACKUP_LIMITS } from '../domain/backup'
 import { BOOKMARK_LIMITS, type BookmarkNode } from '../domain/bookmarks'
 import type { SavedLoginInfo } from '../domain/logins'
+import type { SignInCheckState } from '../domain/sign-in'
 import type { ShortcutIntent } from '../shortcuts'
 import type { DesktopNotificationStatus } from './notifications'
 import type { UpdateState } from './updates'
@@ -223,6 +224,12 @@ export const commandSchemas = {
   'logins:delete': z.object({ loginId: id }),
   /** The password of a saved login, for Show and Copy in the app's own UI (never pushed with the state). */
   'logins:reveal': z.object({ loginId: id }),
+
+  /** Finds accounts that are not signed in: all of them, or one again. The result arrives with the state. */
+  'signin:check': z.object({ accountId: id.optional() }),
+  'signin:stop': empty,
+  /** Shows the account's website, so the user can sign in there. */
+  'signin:open': z.object({ accountId: id }),
 
   'adblock:update': empty,
   'performance:memory': empty,
@@ -450,6 +457,8 @@ export interface AppState {
   adblock: AdblockState
   notificationStatus: DesktopNotificationStatus
   updates: UpdateState
+  /** Accounts that are not signed in, as found by the latest check (main window only). */
+  signInCheck: SignInCheckState
   app: AppInfo
 }
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { basename, extname } from 'node:path'
-import { shell, type DownloadItem, type Session } from 'electron'
+import { shell, type DownloadItem, type Session, type WebContents } from 'electron'
 import type { DownloadInfo, Notice } from '@core/ipc/contract'
 import type { Logger } from '../platform/logger'
 import { uniquePath } from './file-names'
@@ -26,12 +26,17 @@ export class DownloadManager {
       newId: () => string
       onChange: () => void
       notify: (notice: Notice) => void
+      /** True (nothing is saved or listed) for a page that may not download. */
+      refuse: (contents: WebContents) => boolean
       log: Logger
     },
   ) {}
 
   configure(ses: Session, accountId: string): void {
-    ses.on('will-download', (_event, item) => this.track(accountId, item))
+    ses.on('will-download', (event, item, contents) => {
+      if (contents && this.deps.refuse(contents)) event.preventDefault()
+      else this.track(accountId, item)
+    })
   }
 
   list(): DownloadInfo[] {

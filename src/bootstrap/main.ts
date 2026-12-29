@@ -5,11 +5,13 @@ import { app, BrowserWindow, dialog, Menu, session, shell, type IpcMainInvokeEve
 import { BookmarkError, childrenOf } from '@core/domain/bookmarks'
 import { ImageError } from '@core/domain/images'
 import { originOf } from '@core/domain/navigation'
+import { isSameSite, NO_SIGN_IN_CHECK } from '@core/domain/sign-in'
 import { parseSavedTabWindows, serializeTabWindows } from '@core/domain/window-placement'
 import { IPC_CHANNELS } from '@core/ipc/channels'
 import { TAB_WINDOW_COMMANDS, type AppInfo, type AppState, type CommandName, type Notice, type PromptInfo } from '@core/ipc/contract'
 import { needsUiFocus, type ShortcutIntent } from '@core/shortcuts'
 import { memoryUsage } from '@modules/performance/memory-usage'
+import { SignInCheck } from '@modules/sign-in/sign-in-check'
 import { WorkspaceError, WorkspaceService } from '@modules/workspace/workspace-service'
 import { AdblockService } from '@infra/adblock/adblock-service'
 import { BackupService } from '@infra/backup/backup-service'
@@ -21,6 +23,7 @@ import { AccountNotifications, notificationIdentity, NotificationSetupError } fr
 import { DownloadManager } from '@infra/browser/downloads'
 import { PermissionController } from '@infra/browser/permissions'
 import { ProfileCleaner } from '@infra/browser/profile-cleaner'
+import { SignInProber } from '@infra/browser/sign-in-prober'
 import { ViewEngine } from '@infra/browser/view-engine'
 import { registerCommandServer, type CommandHandlers } from '@infra/ipc/command-server'
 import { StatePublisher, type StateParts } from '@infra/ipc/state-publisher'
@@ -222,6 +225,8 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
   let notifications: AccountNotifications | null = null
   let logins: LoginController | null = null
   let pages: ViewEngine | null = null
+  let signInProber: SignInProber | null = null
+  let signInCheck: SignInCheck | null = null
   const changed = () => publisher?.schedule()
   const notify = (notice: Notice) => {
     if (!ui.isDestroyed()) ui.send(IPC_CHANNELS.notice, notice)
@@ -256,6 +261,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     beforeRemember: () => workspace?.saveIfDirty(),
     allowsNotifications: (accountId) => workspace?.allowsNotificationPopups(accountId) ?? false,
     hasNotificationBridge: (contents) => notifications?.isRegistered(contents) ?? false,
+    isHiddenPage: (contents) => signInProber?.owns(contents) ?? false,
     questionTabOf: (contents) => pages?.questionTabOf(contents),
     onChange: changed,
   })
@@ -265,6 +271,11 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     newId: () => newId('dl'),
     onChange: changed,
     notify,
+    refuse: (contents) => {
+      if (!signInProber?.owns(contents)) return false
+      signInProber.downloadRefused(contents)
+      return true
+    },
     log,
   })
   const adblock = new AdblockService({
@@ -280,6 +291,15 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
   sessions.use((ses, accountId) => downloads.configure(ses, accountId))
   sessions.use((ses) => adblock.configure(ses))
 
+  const pageReset = (id: number) => {
+    permissions.pageReset(id)
+    logins?.pageReset(id)
+  }
+  const pageGone = (id: number) => {
+    permissions.dropForPage(id)
+    notifications?.pageGone(id)
+    logins?.pageGone(id)
+  }
   const engine = new ViewEngine({
     window,
     sessions,
@@ -287,22 +307,20 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     newTabId: () => newId('tab'),
     allowDevTools: !app.isPackaged,
     deleteAccountData: (accountId) => {
+      // First: a hidden page of the check would keep using (or create again) the deleted data.
+      signInCheck?.forget(accountId)
       permissions.forgetAccount(accountId)
       logins?.forgetAccount(accountId)
       cleaner.deleteAccountData(accountId)
     },
-    clearAccountData: (accountId, scope) => cleaner.clearSiteData(accountId, scope),
+    clearAccountData: (accountId, scope) => {
+      if (scope === 'everything') signInCheck?.forget(accountId)
+      return cleaner.clearSiteData(accountId, scope)
+    },
     isDownloading: (accountId) => downloads.isDownloading(accountId),
     isCapturing: (accountId) => permissions.isCapturing(accountId),
-    pageReset: (id) => {
-      permissions.pageReset(id)
-      logins?.pageReset(id)
-    },
-    pageGone: (id) => {
-      permissions.dropForPage(id)
-      notifications?.pageGone(id)
-      logins?.pageGone(id)
-    },
+    pageReset,
+    pageGone,
     askExternal: (contents, accountId, url) =>
       permissions.askExternal(contents, accountId, originOf(contents.getURL()), url, (allow) => {
         if (allow) void shell.openExternal(url)
@@ -387,6 +405,20 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
   })
   logins = loginController
   sessions.use((ses, accountId) => loginController.configure(ses, accountId))
+  const prober = new SignInProber({
+    sessions,
+    openPage: (accountId, homeUrl) => engine.openPageOn(accountId, homeUrl),
+    pageReset,
+    pageGone,
+  })
+  signInProber = prober
+  const signIns = new SignInCheck({
+    probe: prober,
+    accounts: () => service.getConfig().accounts,
+    now: () => Date.now(),
+    onChange: changed,
+  })
+  signInCheck = signIns
   const backups = new BackupService({
     window,
     workspace: service,
@@ -465,6 +497,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
         permissions: permissionStore.list(),
         logins: loginStore.list(),
         loginFormTabs: loginController.formTabs(),
+        signInCheck: signIns.state(),
         ...perWindow,
       }
     }
@@ -496,6 +529,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
       permissions: [],
       logins: owner ? loginStore.list().filter((login) => login.accountId === owner.accountId) : [],
       loginFormTabs: owner ? loginController.formTabs().filter((tabId) => tabId === owner.tabId) : [],
+      signInCheck: NO_SIGN_IN_CHECK,
       ...perWindow,
     }
   }
@@ -530,6 +564,7 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
     // Bookmarks of a deleted group keep existing without a group (the database does the same).
     if (change.config) bookmarkStore.retainGroups(new Set(service.getConfig().groups.map((group) => group.id)))
     accountNotifications.reconcile()
+    if (change.config) signIns.reconcile()
     statePublisher.schedule()
     if ((change.persist || change.config) && !saveTimer) saveTimer = setTimeout(save, SAVE_DELAY_MS)
   })
@@ -722,6 +757,19 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
       loginController.saveFromPage(shownPage(sender, accountId, tabId), accountId),
     'logins:delete': ({ loginId }) => loginController.delete(loginId),
     'logins:reveal': ({ loginId }) => ({ password: loginController.reveal(loginId) }),
+    'signin:check': ({ accountId }) => signIns.start(accountId),
+    'signin:stop': () => signIns.stop(),
+    'signin:open': ({ accountId }) => {
+      const account = service.getAccount(accountId)
+      if (!account) throw new WorkspaceError('This account no longer exists.')
+      const group = service.getConfig().groups.find((item) => item.id === account.groupId)
+      if (group?.collapsed) service.toggleGroup(group.id)
+      service.selectAccount(accountId)
+      // The account may last have shown another website (or none), where the user cannot sign in.
+      const session = service.getRuntime().sessions[accountId]
+      const shown = session?.tabs.find((tab) => tab.id === session.activeTabId)
+      if (!shown || shown.detached || !isSameSite(shown.url, account.homeUrl)) void service.openTab(accountId)
+    },
     'adblock:update': () => adblock.update(),
     'performance:memory': () =>
       memoryUsage(
@@ -801,6 +849,8 @@ async function run(paths: DataPaths, db: AppDatabase, log: Logger): Promise<void
 
   const shutdown = async () => {
     clearInterval(sleepTimer)
+    signIns.stop()
+    prober.dispose()
     // Window positions and the open tab windows as they are now; then the windows disappear while
     // the rest is saved. Closing them must not move pages back, and no page or popup may veto it.
     saveWindowState()

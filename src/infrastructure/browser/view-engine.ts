@@ -13,6 +13,7 @@ import {
 } from 'electron'
 import contextMenu from 'electron-context-menu'
 import { hostOf, isWebUrl, originOf } from '@core/domain/navigation'
+import { isSameSite } from '@core/domain/sign-in'
 import { clampPopupBounds, popupFeatureBounds } from '@core/domain/popup-bounds'
 import type { AccountId, BrowserTab, ClearDataScope, TabId } from '@core/domain/types'
 import type { SavedTabWindow, WindowPlacement } from '@core/domain/window-placement'
@@ -466,6 +467,15 @@ export class ViewEngine implements BrowserEngine {
   pageContents(tabId: TabId): WebContents | undefined {
     const contents = this.pages.get(tabId)?.view.webContents
     return contents && !contents.isDestroyed() ? contents : undefined
+  }
+
+  /** A loaded page of the account on the same website as `url` (its exact host first). */
+  openPageOn(accountId: AccountId, url: string): WebContents | undefined {
+    const open = [...this.pages.values()]
+      .filter((page) => page.accountId === accountId && !page.failed)
+      .map((page) => page.view.webContents)
+      .filter((contents) => !contents.isDestroyed() && !contents.isCrashed() && isSameSite(contents.getURL(), url))
+    return open.find((contents) => hostOf(contents.getURL()) === hostOf(url)) ?? open[0]
   }
 
   /** Test and diagnostics helper: tab id of a page. */

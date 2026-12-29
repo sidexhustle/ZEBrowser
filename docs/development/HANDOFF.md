@@ -1,7 +1,7 @@
 # Development handoff
 
 Concise state for the next agent or developer. Update at every meaningful checkpoint.
-Last update: 2026-12-20, v1.8.0 (bookmark groups, organising bookmarks and tabs).
+Last update: 2026-12-29, v1.9.0 (find accounts that are not signed in).
 
 ## Where things are
 
@@ -18,7 +18,16 @@ Last update: 2026-12-20, v1.8.0 (bookmark groups, organising bookmarks and tabs)
 
 ## Current phase
 
-**v1.8.0 (current)** — *Organising bookmarks and tabs* (#109–#112; OpenSpec
+**v1.9.0 (current)** — *Find accounts that are not signed in* (#114; OpenSpec `add-sign-in-check`).
+Rules `src/core/domain/sign-in.ts`, queue `src/modules/sign-in/`, pages
+`src/infrastructure/browser/sign-in-prober.ts` (open page of an awake account, else a hidden window).
+Pitfalls: `executeJavaScriptInIsolatedWorld` waits until the main frame finished loading;
+`collectSignals` is sent to the page as source code and must not use anything from its file;
+`SignInCheck.forget` must run before account data is deleted. Verified with synthetic websites only —
+if the owner reports a website judged wrongly, add its kind of page to `tests/test-site` (without
+naming it) and extend the general rules. 30 synthetic accounts: 35 s, about +70 MB while checking.
+
+**v1.8.0** — *Organising bookmarks and tabs* (#109–#112; OpenSpec
 `organise-bookmarks-and-tabs`). Bookmarks: `groupId` on items directly on the bar (schema 4,
 `group_id` → `groups` ON DELETE SET NULL; migration `0003` was hand-corrected because drizzle-kit
 dropped the ON DELETE clause of the added column; fixture `schema-v4.sql`); `groupOf`, `barItems`,
@@ -121,7 +130,7 @@ Released/Cancelled; milestones v0.1–v1.0 are closed; the wiki page *ZE Browser
 ## How to continue
 
 - New owner requests arrive as GitHub Issues (often only a title): triage them (AGENTS.md § 5).
-- Next version: set `package.json` to `1.9.0-dev` on `develop` when the first change lands, add
+- Next version: set `package.json` to `1.10.0-dev` on `develop` when the first change lands, add
   entries under `[Unreleased]` in CHANGELOG, and release it with the **Release checklist** in
   docs/releases/README.md (every change the owner notices is released once merged).
 - Keep `docs/security/dependencies.md` current when dependencies change; repeat a security review

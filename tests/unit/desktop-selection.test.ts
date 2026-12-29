@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { AppState, CommandName, CommandPayload, CommandResult, ZeBridge } from '@core/ipc/contract'
+import { NO_SIGN_IN_CHECK } from '@core/domain/sign-in'
 import { DEFAULT_SETTINGS } from '@core/domain/types'
 import { createDesktopWorkspaceStore } from '@/platform/desktop-workspace-store'
 
@@ -38,6 +39,7 @@ it('does not roll account or tab selection back and forth while older main-proce
     updates: { status: 'idle', canInstall: false },
     logins: [],
     loginFormTabs: [],
+    signInCheck: NO_SIGN_IN_CHECK,
   }
   let publish: (state: AppState) => void = () => {}
   const calls = vi.fn<(name: CommandName, payload: unknown) => void>()

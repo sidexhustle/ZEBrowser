@@ -49,6 +49,37 @@ ${STORAGE_SCRIPT}`,
   )
 }
 
+/**
+ * Home pages of websites as the sign-in check meets them. Signed out they show only a link to sign
+ * in (`/home`), send the browser away (`/members`), show the form late (`/late`), or answer with an
+ * error (`/private`); signed in, the menu with "Sign out" is hidden until it is opened.
+ */
+const SIGNED_IN_HOME = page(
+  'Home',
+  `<h1>Welcome back to the synthetic feed</h1><p>Post: how to log in to a router</p>
+<div hidden><a href="/logout">Sign out</a></div>`,
+)
+const signedOutHome = (link: string) =>
+  page('Home', `<h1>A website for synthetic people</h1><p>Join the synthetic community today.</p>${link}`)
+const LATE_SIGNIN = page(
+  'Late',
+  `<h1>Synthetic website is starting</h1><div id="app"></div>
+<script>setTimeout(() => { app.innerHTML = '<input type="password" name="password">' }, 2500)</script>`,
+)
+/** Tries everything a hidden page must not do. */
+const PUSHY = page(
+  'Pushy',
+  `<h1>A website that asks for everything</h1><p id="log"></p>
+<script>
+alert('Synthetic alert')
+Notification.requestPermission()
+navigator.geolocation.getCurrentPosition(() => {}, () => {})
+window.open('/popup', 'x', 'width=300,height=300')
+fetch('/seen?passkeys=' + ('PublicKeyCredential' in window))
+location.href = 'ze-test-app://open'
+</script>`,
+)
+
 /** Sign-in form with a password (synthetic credentials only); posts to /login like a real website. */
 const SIGNIN_PAGE = (query: string) =>
   page(
@@ -170,6 +201,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? '/', 'http://localhost')
   const acct = url.searchParams.get('acct')
   const query = acct ? `?acct=${encodeURIComponent(acct)}` : ''
+  const signedIn = /(?:^|; )user=[^;]/u.test(request.headers.cookie ?? '')
   switch (url.pathname) {
     case '/':
     case '/account':
@@ -185,6 +217,20 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     }
     case '/signin':
       return send(response, 200, SIGNIN_PAGE(query))
+    case '/home':
+      return send(response, 200, signedIn ? SIGNED_IN_HOME : signedOutHome('<a href="/start">Log in</a>'))
+    case '/members':
+      return signedIn ? send(response, 200, SIGNED_IN_HOME) : send(response, 302, '', { Location: '/signin' })
+    case '/late':
+      return send(response, 200, LATE_SIGNIN)
+    case '/private':
+      return send(response, 403, signedOutHome('<button>Sign in</button>'))
+    case '/broken':
+      return send(response, 500, page('Broken', '<h1>Something went wrong on this synthetic server</h1>'))
+    case '/pushy':
+      return send(response, 200, PUSHY)
+    case '/seen':
+      return send(response, 204, '')
     case '/signin-script':
       return send(response, 200, SIGNIN_SCRIPT_PAGE(query))
     case '/signin-frame':
