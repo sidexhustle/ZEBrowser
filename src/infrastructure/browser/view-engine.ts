@@ -61,6 +61,8 @@ interface Page {
   closing: boolean
   /** The last main-frame load failed: keep showing the error until the next load. */
   failed: boolean
+  /** HTTP status of the shown document (0: none yet). */
+  httpStatus: number
   disposeMenu: () => void
 }
 
@@ -470,12 +472,12 @@ export class ViewEngine implements BrowserEngine {
   }
 
   /** A loaded page of the account on the same website as `url` (its exact host first). */
-  openPageOn(accountId: AccountId, url: string): WebContents | undefined {
+  openPageOn(accountId: AccountId, url: string): { contents: WebContents; httpStatus: number } | undefined {
     const open = [...this.pages.values()]
       .filter((page) => page.accountId === accountId && !page.failed)
-      .map((page) => page.view.webContents)
-      .filter((contents) => !contents.isDestroyed() && !contents.isCrashed() && isSameSite(contents.getURL(), url))
-    return open.find((contents) => hostOf(contents.getURL()) === hostOf(url)) ?? open[0]
+      .map((page) => ({ contents: page.view.webContents, httpStatus: page.httpStatus }))
+      .filter(({ contents }) => !contents.isDestroyed() && !contents.isCrashed() && isSameSite(contents.getURL(), url))
+    return open.find(({ contents }) => hostOf(contents.getURL()) === hostOf(url)) ?? open[0]
   }
 
   /** Test and diagnostics helper: tab id of a page. */
@@ -596,7 +598,7 @@ export class ViewEngine implements BrowserEngine {
     view.setVisible(false)
     view.setBackgroundColor('#ffffff')
     this.main.window.contentView.addChildView(view)
-    const page: Page = { tabId, accountId, view, host: this.main, closing: false, failed: false, disposeMenu: () => {} }
+    const page: Page = { tabId, accountId, view, host: this.main, closing: false, failed: false, httpStatus: 0, disposeMenu: () => {} }
     this.pages.set(tabId, page)
     this.wirePage(page)
     return page
@@ -736,8 +738,9 @@ export class ViewEngine implements BrowserEngine {
     let shownOrigin: string | null = null
     /** Counts documents (not in-page address changes): an icon of an earlier document is dropped. */
     let documents = 0
-    contents.on('did-navigate', (_event, url) => {
+    contents.on('did-navigate', (_event, url, httpStatus) => {
       documents += 1
+      page.httpStatus = httpStatus
       this.deps.pageReset(contents.id)
       // Another website's icon must not stay on the tab (or be given to its bookmarks).
       const origin = originOf(url)

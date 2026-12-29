@@ -44,6 +44,8 @@ test('Settings lists the accounts that are not signed in; Open shows their websi
   for (const name of ['Link only', 'Redirected', 'Late form', 'Forbidden']) await expect(listed(ze, 'Not signed in')).toContainText(name)
   await expect(listed(ze, 'Not signed in')).not.toContainText('Signed in')
   await expect(listed(ze, 'Not signed in').getByRole('button', { name: /^Open / })).toHaveCount(4)
+  // Its page is open and shows the error: that must not count as an answer.
+  await expect(listed(ze, 'Could not be checked')).toContainText('answered with an error (500)')
   await expect(panel(ze).getByTestId('sign-in-summary')).toContainText('4 accounts not signed in')
   await expect.poll(() => windowCount(ze)).toBe(windows)
   await expect(ze.accountRow('Link only')).toContainText('Sleeping')

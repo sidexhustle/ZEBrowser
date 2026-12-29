@@ -77,7 +77,7 @@ export class SignInProber implements SignInProbe {
     private readonly deps: {
       sessions: AccountSessions
       /** A loaded page of the account on this website, if one is open. */
-      openPage: (accountId: AccountId, homeUrl: string) => WebContents | undefined
+      openPage: (accountId: AccountId, homeUrl: string) => { contents: WebContents; httpStatus: number } | undefined
       pageReset: (contentsId: number) => void
       pageGone: (contentsId: number) => void
     },
@@ -97,7 +97,7 @@ export class SignInProber implements SignInProbe {
     if (signal.aborted) return CLOSED
     if (!isWebUrl(homeUrl)) return unknown('The website address is not valid.')
     const open = this.deps.openPage(accountId, homeUrl)
-    return open ? this.observe(open, homeUrl, signal, null) : this.observeHidden(accountId, homeUrl, signal)
+    return open ? this.observe(open.contents, homeUrl, signal, null, open.httpStatus) : this.observeHidden(accountId, homeUrl, signal)
   }
 
   private async observeHidden(accountId: AccountId, homeUrl: string, signal: AbortSignal): Promise<SignInFinding> {
@@ -155,12 +155,13 @@ export class SignInProber implements SignInProbe {
     homeUrl: string,
     signal: AbortSignal,
     ended: Promise<SignInFinding> | null,
+    httpStatus = 0,
   ): Promise<SignInFinding> {
     return new Promise((resolve) => {
       const started = Date.now()
       let settled = false
       let stopped = false
-      let status = 0
+      let status = httpStatus
       let documents = 0
       let last: { key: string; since: number; finding: SignInFinding; evidence: boolean } | null = null
       let timer: NodeJS.Timeout | null = null

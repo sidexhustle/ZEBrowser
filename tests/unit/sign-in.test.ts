@@ -19,6 +19,7 @@ describe('reading a page', () => {
       'LOGIN',
       'Sign in',
       'Sign in with Example',
+      'Log in by phone number',
       'Log in or sign up',
       'Sign in / Register',
       'Đăng nhập',
@@ -38,6 +39,8 @@ describe('reading a page', () => {
     expect(isSignInAddress('https://accounts.example.net/v3/identifier', HOME)).toBe(true)
     expect(isSignInAddress('https://www.example.com/feed?from=/login', HOME)).toBe(false)
     expect(isSignInAddress('https://www.example.com/login-tips', HOME)).toBe(false)
+    // On the account's own website: a country or the account's settings.
+    expect(isSignInAddress('https://id.example.com/', HOME)).toBe(false)
     // The account's own address: the page did not send the user there.
     expect(isSignInAddress('https://id.example.com/login?x=1', 'https://id.example.com/login')).toBe(false)
   })
@@ -51,6 +54,9 @@ describe('reading a page', () => {
     expect(status({})).toBe('no-request')
     expect(status({}, 'https://m.example.com/feed')).toBe('no-request')
     expect(status({}, 'https://elsewhere.example/')).toBe('unknown')
+    expect(status({}, 'https://account.example.com/')).toBe('unknown')
+    expect(status({ signOutControl: 'hidden' }, 'https://account.example.com/')).toBe('no-request')
+    expect(status({ signOutControl: 'hidden' }, 'https://www.example.com/login')).toBe('unknown')
     expect(status({ hasContent: false })).toBeUndefined()
   })
 })
